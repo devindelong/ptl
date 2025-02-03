@@ -1,3 +1,17 @@
+# MacOS
+.DS_Store
+
+# Emacs
+.dir-locals.el
+.cache
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# The build directory
+build/
+
 # Prerequisites
 *.d
 
