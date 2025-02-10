@@ -10,7 +10,7 @@
 #include "pico/stdlib.h"
 #include "hardware/i2c.h"
 #include "hardware/gpio.h"
-#include "pico/hardware/i2c/Sht45.hpp"
+#include "pico/components/i2c/Sht45.hpp"
 
 #include <cstdio>
 #include <cstdint>
@@ -33,8 +33,6 @@
 
 #include <bit>
 #include <cstdint>
-
-#include "pico/constants.hpp"
 
 // template <typename TimeRatio = std::milli>
 // struct scoped_timer
@@ -200,29 +198,29 @@ constexpr auto TIME_ON = 100;
 constexpr auto TIME_OFF_SHORT = 250;
 constexpr auto TIME_OFF_LONG = 550;
 
-auto LED_PIN = pico::Gpio{PICO_DEFAULT_LED_PIN};
+constinit auto LED_PIN = pico::Gpio{PICO_DEFAULT_LED_PIN};
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
-auto I2C_SDA_PIN = pico::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
-auto I2C_SCL_PIN = pico::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
+constinit auto I2C_SDA_PIN = pico::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
+constinit auto I2C_SCL_PIN = pico::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
 
 
 
 constexpr auto RFM_SPI_NUM = PICO_DEFAULT_SPI; // 0
-auto RFM_SCK_PIN = pico::Gpio{PICO_DEFAULT_SPI_SCK_PIN}; // 2
-auto RFM_SDO_PIN = pico::Gpio{PICO_DEFAULT_SPI_TX_PIN}; // 3
-auto RFM_SDI_PIN = pico::Gpio{PICO_DEFAULT_SPI_RX_PIN}; // 4
+constinit auto RFM_SCK_PIN = pico::Gpio{PICO_DEFAULT_SPI_SCK_PIN}; // 2
+constinit auto RFM_SDO_PIN = pico::Gpio{PICO_DEFAULT_SPI_TX_PIN}; // 3
+constinit auto RFM_SDI_PIN = pico::Gpio{PICO_DEFAULT_SPI_RX_PIN}; // 4
 
-auto RFM_G0_PIN  = pico::Gpio{20};
-auto RFM_CS_PIN  = pico::Gpio{21};
-auto RFM_RST_PIN = pico::Gpio{22};
+auto& RFM_G0_PIN  = pico::gpio20;
+auto& RFM_CS_PIN  = pico::gpio21;
+auto& RFM_RST_PIN = pico::gpio22;
 
-auto I2C_TEMP = pico::I2c{1};
+constinit auto I2C_TEMP = pico::I2c{1};
 
 void init_pins()
 {
   LED_PIN.init();
-  LED_PIN.set_direction(pico::GpioDirection::OUT);
+  LED_PIN.set_direction(pico::GpioDirection::Out);
 
   I2C_SDA_PIN.set_function(pico::GpioFunction::I2C);
   I2C_SCL_PIN.set_function(pico::GpioFunction::I2C);
@@ -249,8 +247,8 @@ void init_pins()
   RFM_G0_PIN.init();
 
   RFM_G0_PIN.set_direction(pico::GpioDirection::In);
-  RFM_CS_PIN.set_direction(pico::GpioDirection::OUT);
-  RFM_RST_PIN.set_direction(pico::GpioDirection::OUT);
+  RFM_CS_PIN.set_direction(pico::GpioDirection::Out);
+  RFM_RST_PIN.set_direction(pico::GpioDirection::Out);
 }
 
 
@@ -294,7 +292,3 @@ int main()
     }
   }
 }
-
-// p3::Gpio{1};
-// p3::pico::I2c
-// p3::Spi

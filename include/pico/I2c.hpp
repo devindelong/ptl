@@ -40,11 +40,14 @@ public:
   using expected_type = std::expected<std::size_t, pico_error_codes>;
 
 
-  explicit constexpr I2c(std::size_t num) : _i2c{I2C_INSTANCE(num)} { };
+  explicit constexpr I2c(std::size_t num)
+    : i2c_{I2C_INSTANCE(num)}
+  {
+  };
 
   [[nodiscard]] constexpr auto get_num() const noexcept -> std::size_t
   {
-    return I2C_NUM(_i2c);
+    return I2C_NUM(i2c_);
   }
 
 
@@ -56,19 +59,19 @@ public:
 
   auto init(BaudRate baudrate) noexcept
   {
-    return i2c_init(_i2c, std::to_underlying(baudrate));
+    return i2c_init(i2c_, std::to_underlying(baudrate));
   }
 
 
   auto deinit() noexcept -> void
   {
-    i2c_deinit(_i2c);
+    i2c_deinit(i2c_);
   }
 
 
   auto set_baud_rate(BaudRate baudrate) noexcept
   {
-    return i2c_set_baudrate(_i2c, std::to_underlying(baudrate));
+    return i2c_set_baudrate(i2c_, std::to_underlying(baudrate));
   }
 
 
@@ -77,7 +80,7 @@ public:
   {
     auto int_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
     return to_unexpected(
-      i2c_write_blocking(_i2c, address, int_ptr, data.size(), nostop)
+      i2c_write_blocking(i2c_, address, int_ptr, data.size(), nostop)
       );
   }
 
@@ -87,7 +90,7 @@ public:
   {
     auto int_ptr = reinterpret_cast<std::underlying_type_t<std::byte>*>(dest.data());
     return to_unexpected(
-      i2c_read_blocking(_i2c, address, int_ptr, dest.size(), nostop));
+      i2c_read_blocking(i2c_, address, int_ptr, dest.size(), nostop));
   }
 
 
@@ -98,7 +101,7 @@ public:
   {
     auto int_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
     return to_unexpected(
-      i2c_write_blocking_until(_i2c, address, int_ptr, data.size(),
+      i2c_write_blocking_until(i2c_, address, int_ptr, data.size(),
                                timeout.count(), nostop));
   }
 
@@ -110,7 +113,7 @@ public:
   {
     auto int_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
     return to_unexpected(
-      i2c_read_blocking_until(_i2c, address, int_ptr, dest.size(),
+      i2c_read_blocking_until(i2c_, address, int_ptr, dest.size(),
                               timeout.count(), nostop));
   }
 
@@ -129,10 +132,10 @@ private:
     }
   }
 
-  i2c_inst_t* _i2c;
+  i2c_inst_t* i2c_;
 
 };
 
 }
 
-#endif // PICO_CPP_I2C_HPP
+#endif // PICO_CPPI2C__HPP

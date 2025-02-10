@@ -39,7 +39,7 @@ namespace pico::endian
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
 template <std::integral T>
-constexpr auto little_to_native(T value) noexcept -> T
+constexpr auto from_little(T value) noexcept -> T
 {
   return detail::byteswap_native<std::endian::little>(value);
 }
@@ -52,7 +52,7 @@ constexpr auto little_to_native(T value) noexcept -> T
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
 template <std::integral T>
-constexpr auto native_to_little(T value) noexcept -> T
+constexpr auto to_little(T value) noexcept -> T
 {
   return detail::byteswap_native<std::endian::little>(value);
 }
@@ -66,7 +66,7 @@ constexpr auto native_to_little(T value) noexcept -> T
  * the reversed bytes from value. Otherwise returns value unchanged.
  */
 template <std::integral T>
-constexpr auto big_to_native(T value) noexcept -> T
+constexpr auto from_big(T value) noexcept -> T
 {
   return detail::byteswap_native<std::endian::big>(value);
 }
@@ -79,12 +79,21 @@ constexpr auto big_to_native(T value) noexcept -> T
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
 template <std::integral T>
-constexpr auto native_to_little(T value) noexcept -> T
+constexpr auto to_big(T value) noexcept -> T
 {
   return detail::byteswap_native<std::endian::big>(value);
 }
 
-
+  /**
+ * @brief Reverses the bytes in an integer.
+ * @param value The integer.
+ * @return An integer with its bytes reversed.
+ */
+template <std::integral T>
+constexpr auto reverse(T value) noexcept -> T
+{
+  return std;:byteswap(value);
+}
 
 
 } // namespace pico::endian

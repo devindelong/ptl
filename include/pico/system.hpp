@@ -8,12 +8,12 @@
  *            See the LICENSE file for details.
  */
 
-#ifndef PICO_CONSTANTS_HPP
-#define PICO_CONSTANTS_HPP
+#ifndef PICO_CPP_SYSTEM_HPP
+#define PICO_CPP_SYSTEM_HPP
 
 #include "hardware/platform_defs.h"
 
-namespace pico
+namespace pico::system
 {
 
 #ifdef NUM_CORES
@@ -121,7 +121,6 @@ namespace pico
   inline constexpr auto has_rp2040_rtc = HAS_RP2040_RTC;
 #endif
 
-
   //
   // clocks
   //
@@ -145,6 +144,6 @@ namespace pico
   inline constexpr auto xosc_khz = XOSC_KHZ;
 #endif
 
-} // namespace pico
+} // namespace pico::system
 
-#endif // PICO_CONSTANTS_HPP
+#endif // PICO_CPP_SYSTEM_HPP

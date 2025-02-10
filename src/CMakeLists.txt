@@ -25,3 +25,5 @@ target_include_directories(${PICO_CPP_LIBRARY} PUBLIC ${PICO_CPP_INCLUDE_PATH})
 
 # C++ version
 target_compile_features(${PICO_CPP_LIBRARY} PUBLIC ${PICO_CPP_CXX_VERSION})
+target_compile_options (${PICO_CPP_LIBRARY} PUBLIC -ffunction-sections -fdata-sections)
+target_link_options (${PICO_CPP_LIBRARY} PUBLIC -Wl,--gc-sections)

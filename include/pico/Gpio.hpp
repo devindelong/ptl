@@ -11,9 +11,11 @@
 #ifndef PICO_CPP_GPIO_HPP
 #define PICO_CPP_GPIO_HPP
 
-#include "hardware/platform_defs.h"
+#include "pico/system.hpp"
+
 #include "hardware/gpio.h"
 
+#include <array>
 #include <bitset>
 #include <cstdint>
 #include <concepts>
@@ -22,6 +24,9 @@
 
 namespace pico
 {
+
+  template <std::size_t N>
+  concept valid_gpio_number = N <= pico::system::num_bank0_gpios;
 
 #if PICO_RP2040
   enum class GpioFunction_RP2040
@@ -69,44 +74,44 @@ namespace pico
   enum class GpioDirection : bool
   {
     In = false,
-    OUT = true
+    Out = true
   };
 
   enum class GpioSlewRate
   {
-    SLOW = GPIO_SLEW_RATE_SLOW,
-    FAST = GPIO_SLEW_RATE_FAST
+    Slow = GPIO_SLEW_RATE_SLOW,
+    Fast = GPIO_SLEW_RATE_FAST
   };
 
   enum class GpioDriveStrength
   {
-    CURRENT_2MA  = GPIO_DRIVE_STRENGTH_2MA,
-    CURRENT_4MA  = GPIO_DRIVE_STRENGTH_4MA,
-    CURRENT_8MA  = GPIO_DRIVE_STRENGTH_8MA,
-    CURRENT_12MA = GPIO_DRIVE_STRENGTH_12MA,
+    Current_2mA  = GPIO_DRIVE_STRENGTH_2MA,
+    Current_4mA  = GPIO_DRIVE_STRENGTH_4MA,
+    Current_8mA  = GPIO_DRIVE_STRENGTH_8MA,
+    Current_12mA = GPIO_DRIVE_STRENGTH_12MA,
   };
 
   enum class GpioOutput : bool
   {
-    LOW = false,
-    HIGH = true
+    Low = false,
+    High = true
   };
 
   enum class GpioOverride : std::uint32_t
   {
-    NORMAL = GPIO_OVERRIDE_NORMAL,
-    INVERT = GPIO_OVERRIDE_INVERT,
-    LOW    = GPIO_OVERRIDE_LOW,
-    HIGH   = GPIO_OVERRIDE_HIGH
+    Normal = GPIO_OVERRIDE_NORMAL,
+    Invert = GPIO_OVERRIDE_INVERT,
+    Low    = GPIO_OVERRIDE_LOW,
+    High   = GPIO_OVERRIDE_HIGH
 };
 
 
   enum class GpioIrqLevel : std::uint32_t
   {
-    LOW     = GPIO_IRQ_LEVEL_LOW,
-    HIGH    = GPIO_IRQ_LEVEL_HIGH,
-    FALLING = GPIO_IRQ_EDGE_FALL,
-    RISING  = GPIO_IRQ_EDGE_RISE
+    Low     = GPIO_IRQ_LEVEL_LOW,
+    High    = GPIO_IRQ_LEVEL_HIGH,
+    Falling = GPIO_IRQ_EDGE_FALL,
+    Rising  = GPIO_IRQ_EDGE_RISE
   };
 
   [[nodiscard]] constexpr GpioIrqLevel operator~(GpioIrqLevel val) noexcept
@@ -159,6 +164,9 @@ namespace pico
 
 class Gpio
 {
+
+  using IrqHandler = std::function<void(std::size_t, GpioIrqLevel)>;
+
 public:
   using Direction     = GpioDirection;
   using Output        = GpioOutput;
@@ -168,35 +176,43 @@ public:
   using DriveStrength = GpioDriveStrength;
   using Override      = GpioOverride;
 
-  using CallbackType = std::function<void(std::size_t, IrqLevel)>;
+  using IrqCallback = std::function<void(Gpio, IrqLevel)>;
+  using Bitset   = std::bitset<pico::system::num_bank0_gpios>;
 
 
-  explicit constexpr Gpio(std::size_t num) : _num{num}
+  explicit constexpr Gpio(std::size_t num) : num_{num}
   {
-    assert(num <= NUM_BANK0_GPIOS);
+    assert(num <= pico::system::num_bank0_gpios);
   }
 
-  constexpr auto num() const noexcept { return _num; }
+  constexpr auto num() const noexcept
+  {
+    return num_;
+  }
 
+  constexpr static auto max_num() noexcept -> std::size_t
+  {
+    return system::num_bank0_gpios;
+  }
 
   /**
    * @brief Get raw value of all GPIOs.
    */
-  static auto get_all() noexcept -> std::bitset<NUM_BANK0_GPIOS>
+  static auto get_all() noexcept -> Bitset
   {
-    return std::bitset<NUM_BANK0_GPIOS>{gpio_get_all64()};
+    return Bitset{gpio_get_all64()};
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Init
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Initialise a GPIO for (enabled I/O and set func to GPIO_FUNC_SIO)
    */
   auto init() noexcept -> void
   {
-    gpio_init(_num);
+    gpio_init(num_);
   }
 
   /**
@@ -204,7 +220,7 @@ public:
    */
   auto deinit() noexcept -> void
   {
-    gpio_deinit(_num);
+    gpio_deinit(num_);
   }
 
   /**
@@ -212,21 +228,21 @@ public:
    */
   template <std::size_t N>
   static auto init(std::bitset<N> select) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_init_mask(static_cast<std::uint64_t>(select.to_ulong()));
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // GPIO Function
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Sets the GPIO function
    */
   auto set_function(Function fn) noexcept -> void
   {
-    gpio_set_function(_num, static_cast<gpio_function_t>(fn));
+    gpio_set_function(num_, static_cast<gpio_function_t>(fn));
   }
 
   /**
@@ -234,7 +250,7 @@ public:
    */
   [[nodiscard]] auto get_function(Function fn) const noexcept -> Function
   {
-    return static_cast<Function>(gpio_get_function(_num));
+    return static_cast<Function>(gpio_get_function(num_));
   }
 
   /**
@@ -242,7 +258,7 @@ public:
    */
   template <std::size_t N>
   static auto set_function(std::bitset<N> select, Function fn) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_set_function_masked64(
       static_cast<std::uint64_t>(select.to_ulong()),
@@ -250,15 +266,16 @@ public:
       );
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Output
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Drive high every GPIO appearing in mask.
    */
   template <std::size_t N>
   static auto set_output_high(std::bitset<N> select) noexcept -> void
+    requires valid_gpio_number<N>
   {
     gpio_set_mask64(static_cast<std::uint64_t>(select.to_ulong()));
   }
@@ -268,6 +285,7 @@ public:
    */
   template <std::size_t N>
   static auto set_output_low(std::bitset<N> select) noexcept -> void
+    requires valid_gpio_number<N>
   {
     gpio_clr_mask64(static_cast<std::uint64_t>(select.to_ulong()));
   }
@@ -277,6 +295,7 @@ public:
    */
   template <std::size_t N>
   static auto toggle(std::bitset<N> select) noexcept -> void
+    requires valid_gpio_number<N>
   {
     gpio_xor_mask64(static_cast<std::uint64_t>(select.to_ulong()));
   }
@@ -286,7 +305,7 @@ public:
    */
   auto toggle() noexcept -> Output
   {
-    auto out = (get_output() == Output::HIGH) ? Output::LOW : Output::HIGH;
+    auto out = (get_output() == Output::High) ? Output::Low : Output::High;
     set_output(out);
     return out;
   }
@@ -296,17 +315,17 @@ public:
    */
   auto set_output(Output value) noexcept -> void
   {
-    gpio_put(_num, std::to_underlying(value));
+    gpio_put(num_, std::to_underlying(value));
   }
 
   auto set_output_high() noexcept -> void
   {
-    set_output(Output::HIGH);
+    set_output(Output::High);
   }
 
   auto set_output_low() noexcept -> void
   {
-    set_output(Output::LOW);
+    set_output(Output::Low);
   }
 
   /**
@@ -314,7 +333,7 @@ public:
    */
   [[nodiscard]] auto get_output() const noexcept -> Output
   {
-    return static_cast<Output>(gpio_get_out_level(_num));
+    return static_cast<Output>(gpio_get_out_level(num_));
   }
 
   /**
@@ -322,7 +341,7 @@ public:
    */
   template <std::size_t N>
   static auto set_output(std::bitset<N> high_low) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_put_all64(static_cast<std::uint64_t>(high_low.to_ulong()));
   }
@@ -332,7 +351,7 @@ public:
    */
   template <std::size_t N>
   static auto set_output(std::bitset<N> select, std::bitset<N> high_low) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_put_masked64(
       static_cast<std::uint64_t>(select.to_ulong()),
@@ -340,16 +359,16 @@ public:
       );
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Pull-up and pull-down control
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Select up and down pulls on specific GPIO.
    */
   auto set_pulls(bool up, bool down) noexcept -> void
   {
-    gpio_set_pulls(_num, up, down);
+    gpio_set_pulls(num_, up, down);
   }
 
   /**
@@ -357,7 +376,7 @@ public:
    */
   auto pull_up() noexcept -> void
   {
-    gpio_pull_up(_num);
+    gpio_pull_up(num_);
   }
 
   /**
@@ -365,7 +384,7 @@ public:
    */
   [[nodiscard]] auto is_pulled_up() const noexcept -> bool
   {
-    return gpio_is_pulled_up(_num);
+    return gpio_is_pulled_up(num_);
   }
 
   /**
@@ -373,7 +392,7 @@ public:
    */
   auto pull_down() noexcept -> void
   {
-    gpio_pull_down(_num);
+    gpio_pull_down(num_);
   }
 
   /**
@@ -381,7 +400,7 @@ public:
    */
   [[nodiscard]] auto is_pulled_down() const noexcept -> bool
   {
-    return gpio_is_pulled_down(_num);
+    return gpio_is_pulled_down(num_);
   }
 
   /**
@@ -389,19 +408,19 @@ public:
    */
   auto disable_pulls() noexcept -> void
   {
-    gpio_disable_pulls(_num);
+    gpio_disable_pulls(num_);
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // GPIO direction
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Set a single GPIO direction.
    */
   auto set_direction(Direction dir) noexcept -> void
   {
-    gpio_set_dir(_num, std::to_underlying(dir));
+    gpio_set_dir(num_, std::to_underlying(dir));
   }
 
   /**
@@ -417,7 +436,7 @@ public:
    */
   [[nodiscard]] auto get_direction() const noexcept -> Direction
   {
-    return static_cast<Direction>(gpio_get_dir(_num));
+    return static_cast<Direction>(gpio_get_dir(num_));
   }
 
   /**
@@ -425,7 +444,7 @@ public:
    */
   template <std::size_t N>
   static auto set_direction(std::bitset<N> select) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_set_dir_all_bits64(static_cast<std::uint64_t>(select.to_ulong()));
   }
@@ -435,7 +454,7 @@ public:
    */
   template <std::size_t N>
   static auto set_direction(std::bitset<N> select, std::bitset<N> dir) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_set_dir_masked64(
       static_cast<std::uint64_t>(select.to_ulong()),
@@ -448,7 +467,7 @@ public:
    */
   template <std::size_t N>
   static auto set_direction_in(std::bitset<N> select) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_set_dir_in_masked64(static_cast<std::uint64_t>(select.to_ulong()));
   }
@@ -458,21 +477,21 @@ public:
    */
   template <std::size_t N>
   static auto set_direction_out(std::bitset<N> select) noexcept -> void
-    requires (N <= NUM_BANK0_GPIOS)
+    requires valid_gpio_number<N>
   {
     gpio_set_dir_out_masked64(static_cast<std::uint64_t>(select.to_ulong()));
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Input enable/disable
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Enable GPIO input.
    */
   auto set_input_enabled(bool enabled) noexcept -> void
   {
-    gpio_set_input_enabled(_num, enabled);
+    gpio_set_input_enabled(num_, enabled);
   }
 
   /**
@@ -480,7 +499,7 @@ public:
    */
   auto set_input_hysteresis_enabled(bool enabled) noexcept -> void
   {
-    gpio_set_input_hysteresis_enabled(_num, enabled);
+    gpio_set_input_hysteresis_enabled(num_, enabled);
   }
 
   /**
@@ -488,19 +507,19 @@ public:
    */
   [[nodiscard]] auto is_input_hysteresis_enabled() const noexcept -> bool
   {
-    return gpio_is_input_hysteresis_enabled(_num);
+    return gpio_is_input_hysteresis_enabled(num_);
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Override
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Set GPIO IRQ override.
    */
   auto set_irq_override(Override value) noexcept -> void
   {
-    gpio_set_irqover(_num, std::to_underlying(value));
+    gpio_set_irqover(num_, std::to_underlying(value));
   }
 
   /**
@@ -508,7 +527,7 @@ public:
    */
   auto set_output_override(Override value) noexcept -> void
   {
-    gpio_set_outover(_num, std::to_underlying(value));
+    gpio_set_outover(num_, std::to_underlying(value));
   }
 
   /**
@@ -516,7 +535,7 @@ public:
    */
   auto set_input_override(Override value) noexcept -> void
   {
-    gpio_set_inover(_num, std::to_underlying(value));
+    gpio_set_inover(num_, std::to_underlying(value));
   }
 
   /**
@@ -524,19 +543,19 @@ public:
    */
   auto set_output_enable_override(Override value) noexcept -> void
   {
-    gpio_set_oeover(_num, std::to_underlying(value));
+    gpio_set_oeover(num_, std::to_underlying(value));
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Slew rate.
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Sets the slew rate.
    */
   auto set_slew_rate(SlewRate rate) noexcept -> void
   {
-    gpio_set_slew_rate(_num, static_cast<gpio_slew_rate>(rate));
+    gpio_set_slew_rate(num_, static_cast<gpio_slew_rate>(rate));
   }
 
   /**
@@ -544,19 +563,19 @@ public:
    */
   [[nodiscard]] auto get_slew_rate() const noexcept -> SlewRate
   {
-    return static_cast<SlewRate>(gpio_get_slew_rate(_num));
+    return static_cast<SlewRate>(gpio_get_slew_rate(num_));
   }
 
-  //
+  // ---------------------------------------------------------------------------
   // Drive strength
-  //
+  // ---------------------------------------------------------------------------
 
   /**
    * @brief Sets the drive strength.
    */
   auto set_drive_strength(DriveStrength strength) noexcept -> void
   {
-    gpio_set_drive_strength(_num, static_cast<gpio_drive_strength>(strength));
+    gpio_set_drive_strength(num_, static_cast<gpio_drive_strength>(strength));
   }
 
   /**
@@ -564,27 +583,132 @@ public:
    */
   [[nodiscard]] auto get_drive_strength() const noexcept -> DriveStrength
   {
-    return static_cast<DriveStrength>(gpio_get_drive_strength(_num));
+    return static_cast<DriveStrength>(gpio_get_drive_strength(num_));
   }
 
-  //
-  // Callbacks
-  //
+  // ---------------------------------------------------------------------------
+  // IRQ
+  // ---------------------------------------------------------------------------
 
-  template <std::same_as<CallbackType> Func>
-  auto set_callback(Func&& func) noexcept -> void
+  template <typename Callable>
+  auto set_irq_handler(Callable&& func) noexcept -> void
+    requires std::invocable<IrqCallback, std::size_t, IrqLevel>
   {
-    _callbacks[_num] = std::forward<Func>(func);
+    callbacks_[num_] = std::forward<Callable>(func);
+    configure_irq_callback_();
   }
+
+  auto remove_irq_handler() noexcept -> void
+  {
+    callbacks_[num_] = nullptr;
+  }
+
+  auto set_irq_enabled(IrqLevel events, bool enabled) noexcept -> void
+  {
+    gpio_set_irq_enabled(num_, std::to_underlying(events), enabled);
+  }
+
+  auto enable_irq(IrqLevel events) noexcept -> void
+  {
+    set_irq_enabled(events, true);
+  }
+
+  auto disable_irq(IrqLevel events) noexcept -> void
+  {
+    set_irq_enabled(events, false);
+  }
+
+  auto set_dormant_irq_enabled(IrqLevel events, bool enabled) noexcept
+  {
+    gpio_set_dormant_irq_enabled(num_, std::to_underlying(events), enabled);
+  }
+
+  auto enable_dormant_irq(IrqLevel events) noexcept -> void
+  {
+    set_dormant_irq_enabled(events, true);
+  }
+
+  auto disable_dormant_irq(IrqLevel events) noexcept -> void
+  {
+    set_dormant_irq_enabled(events, false);
+  }
+
+  /**
+   * @brief Default comparison operators.
+   * @param rhs The other object to compare this to.
+   */
+  auto operator<=>(Gpio const& rhs) const = default;
 
 private:
 
-   std::size_t _num{0};
+  // ---------------------------------------------------------------------------
+  // Private member functions
+  // ---------------------------------------------------------------------------
 
-  //! Holds an IRQ callback.
-  static inline CallbackType _callbacks[NUM_BANK0_GPIOS]{nullptr};
+  /**
+   * @brief Configures the main system gpio callback once.
+   */
+  auto configure_irq_callback_() noexcept -> void;
 
+  /**
+   * @brief Checks if any events occurred for a given GPIO number and calls the
+   * registered event handler if one has be registered.
+   *
+   */
+  static auto check_and_call_handler_(std::size_t gpio_num) noexcept;
+
+  /**
+   * @brief The main system callback handler for GPIOs
+   *
+   * This dispatches and calls the event handlers for the individual GPIOs that
+   * have been registered and are enabled. It loops over each GPIO number and
+   * calls @see check_and_call_handler_() for each GPIO.
+   */
+  static auto gpio_callback_handler_(void) -> void;
+
+
+  // ---------------------------------------------------------------------------
+  // Private member variables
+  // ---------------------------------------------------------------------------
+
+  /// Holds an IRQ callback.
+  static inline
+  std::array<IrqCallback, system::num_bank0_gpios> callbacks_{nullptr};
+
+  /// The GPIO number.
+  std::size_t num_{0};
 };
+
+  constinit auto gpio0  = Gpio{ 0};
+  constinit auto gpio1  = Gpio{ 1};
+  constinit auto gpio2  = Gpio{ 2};
+  constinit auto gpio3  = Gpio{ 3};
+  constinit auto gpio4  = Gpio{ 4};
+  constinit auto gpio5  = Gpio{ 5};
+  constinit auto gpio6  = Gpio{ 6};
+  constinit auto gpio7  = Gpio{ 7};
+  constinit auto gpio8  = Gpio{ 8};
+  constinit auto gpio9  = Gpio{ 9};
+  constinit auto gpio10 = Gpio{10};
+  constinit auto gpio11 = Gpio{11};
+  constinit auto gpio12 = Gpio{12};
+  constinit auto gpio13 = Gpio{13};
+  constinit auto gpio14 = Gpio{14};
+  constinit auto gpio15 = Gpio{15};
+  constinit auto gpio16 = Gpio{16};
+  constinit auto gpio17 = Gpio{17};
+  constinit auto gpio18 = Gpio{18};
+  constinit auto gpio19 = Gpio{19};
+  constinit auto gpio20 = Gpio{20};
+  constinit auto gpio21 = Gpio{21};
+  constinit auto gpio22 = Gpio{22};
+  constinit auto gpio23 = Gpio{23};
+  constinit auto gpio24 = Gpio{24};
+  constinit auto gpio25 = Gpio{25};
+  constinit auto gpio26 = Gpio{26};
+  constinit auto gpio27 = Gpio{27};
+  constinit auto gpio28 = Gpio{28};
+  constinit auto gpio29 = Gpio{29};
 
 } //namespace pico
 

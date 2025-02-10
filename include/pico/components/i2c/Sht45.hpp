@@ -1,13 +1,14 @@
 /**
  * @file Gpio.hpp
- * @brief This file adds a modern c++ interface to hardware gpio in pico-sdk.
+ * @brief Implements functionality for the Sensirion SHT45 temperature sensor,
  * @author Devin DeLong
- * @date 2025-01-11 (yyyy-mm-dd)
+ * @date 2025-01-11
+ *
+ * @details https://sensirion.com/media/documents/33FD6951/6555C40E/Sensirion_Datasheet_SHT4x.pdf
  *
  * @copyright Copyright (c) 2025, Devin DeLong
  *            See the LICENSE file for details.
  */
-
 
 #ifndef PICO_CPP_HARDWARE_I2C_SHT45_HPP
 #define PICO_CPP_HARDWARE_I2C_SHT45_HPP
@@ -25,7 +26,6 @@ namespace pico
 
 /**
  * @brief Represents an SHT45 temperature and humidity sensor from Sensirion.
- * @details https://sensirion.com/media/documents/33FD6951/6555C40E/Sensirion_Datasheet_SHT4x.pdf
  */
 class Sht45
 {
@@ -68,9 +68,9 @@ public:
    * @param i2c The I2C device to communicate over.
    * @note The default measurement mode is Mode::HIGH_PRECISION_NOHEAT.
    */
-  constexpr explicit Sht45(pico::I2c i2c)
-    : _i2c{i2c},
-      _mode{Mode::HIGH_PRECISION_NOHEAT}
+  explicit Sht45(pico::I2c i2c)
+    : i2c_{i2c},
+      mode_{Mode::HIGH_PRECISION_NOHEAT}
   {
   }
 
@@ -79,8 +79,9 @@ public:
    * @param i2c The I2C device to communicate over.
    * @param mode The sensor's measurement mode.
    */
-  constexpr Sht45(pico::I2c i2c, Mode mode)
-    : _i2c{i2c}, _mode{mode}
+  explicit Sht45(pico::I2c i2c, Mode mode)
+    : i2c_{i2c},
+      mode_{mode}
   {
   }
 
@@ -89,15 +90,20 @@ public:
    * @param mode The sensor's measurement mode.
    * @note This does not read or write over i2c.
    */
-  constexpr auto set_mode(Mode mode) noexcept -> void;
+  constexpr auto setmode_(Mode mode) noexcept -> void
+  {
+    mode_ = mode;
+  }
 
   /**
    * @brief Gets the current measurement mode for the SHT45 sensor.
    * @param mode The sensor's measurement mode.
    * @note This does not read or write over i2c.
    */
-  [[nodiscard]]
-  constexpr auto get_mode() const noexcept -> Mode;
+  [[nodiscard]] constexpr auto getmode_() const noexcept -> Mode
+  {
+    return mode_;
+  }
 
   /**
    * @brief Tells the to begin measuring the temperature.
@@ -185,13 +191,12 @@ private:
 private:
 
   // Reference to the i2c instance.
-  pico::I2c _i2c;
+  pico::I2c i2c_;
 
   // Measurment Mode.
-  Mode _mode;
+  Mode mode_;
 };
 
 } // namespace pico
-
 
 #endif // PICO_CPP_HARDWARE_I2C_SHT45_HPP

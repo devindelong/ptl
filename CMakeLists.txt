@@ -3,7 +3,7 @@
 # @file CmakeLists.txt
 # @brief Root cmake build.
 # @author Devin DeLong
-# @date 2025-01-11 (yyyy-mm-dd)
+# @date 2025-01-11
 #
 # @copyright Copyright (c) 2025, Devin DeLong
 #            See the LICENSE file for details.
@@ -11,10 +11,6 @@
 ################################################################################
 
 cmake_minimum_required(VERSION 3.27)
-
-# Toolchain config.
-set(CMAKE_SYSTEM_NAME Generic)
-set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 # Pull in SDK (must be before project)
 set (PICO_SDK_PATH ${CMAKE_CURRENT_SOURCE_DIR}/deps/pico-sdk)
