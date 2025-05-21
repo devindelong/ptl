@@ -592,7 +592,7 @@ public:
 
   template <typename Callable>
   auto set_irq_handler(Callable&& func) noexcept -> void
-    requires std::invocable<IrqCallback, std::size_t, IrqLevel>
+    requires std::invocable<IrqCallback, Gpio, IrqLevel>
   {
     callbacks_[num_] = std::forward<Callable>(func);
     configure_irq_callback_();
@@ -653,16 +653,17 @@ private:
   /**
    * @brief Checks if any events occurred for a given GPIO number and calls the
    * registered event handler if one has be registered.
-   *
+   * @param gpio_num The GPIO number.
+   * @param events The raw events to pass to the callback.
    */
-  static auto check_and_call_handler_(std::size_t gpio_num) noexcept;
+  static auto call_handler_(const std::size_t gpio_num,
+                            const std::size_t events) noexcept -> void;
 
   /**
    * @brief The main system callback handler for GPIOs
    *
    * This dispatches and calls the event handlers for the individual GPIOs that
-   * have been registered and are enabled. It loops over each GPIO number and
-   * calls @see check_and_call_handler_() for each GPIO.
+   * have been registered and are enabled.
    */
   static auto gpio_callback_handler_(void) -> void;
 
@@ -679,36 +680,36 @@ private:
   std::size_t num_{0};
 };
 
-  constinit auto gpio0  = Gpio{ 0};
-  constinit auto gpio1  = Gpio{ 1};
-  constinit auto gpio2  = Gpio{ 2};
-  constinit auto gpio3  = Gpio{ 3};
-  constinit auto gpio4  = Gpio{ 4};
-  constinit auto gpio5  = Gpio{ 5};
-  constinit auto gpio6  = Gpio{ 6};
-  constinit auto gpio7  = Gpio{ 7};
-  constinit auto gpio8  = Gpio{ 8};
-  constinit auto gpio9  = Gpio{ 9};
-  constinit auto gpio10 = Gpio{10};
-  constinit auto gpio11 = Gpio{11};
-  constinit auto gpio12 = Gpio{12};
-  constinit auto gpio13 = Gpio{13};
-  constinit auto gpio14 = Gpio{14};
-  constinit auto gpio15 = Gpio{15};
-  constinit auto gpio16 = Gpio{16};
-  constinit auto gpio17 = Gpio{17};
-  constinit auto gpio18 = Gpio{18};
-  constinit auto gpio19 = Gpio{19};
-  constinit auto gpio20 = Gpio{20};
-  constinit auto gpio21 = Gpio{21};
-  constinit auto gpio22 = Gpio{22};
-  constinit auto gpio23 = Gpio{23};
-  constinit auto gpio24 = Gpio{24};
-  constinit auto gpio25 = Gpio{25};
-  constinit auto gpio26 = Gpio{26};
-  constinit auto gpio27 = Gpio{27};
-  constinit auto gpio28 = Gpio{28};
-  constinit auto gpio29 = Gpio{29};
+  inline constinit auto GPIO_0  = Gpio{ 0};
+  inline constinit auto GPIO_1  = Gpio{ 1};
+  inline constinit auto GPIO_2  = Gpio{ 2};
+  inline constinit auto GPIO_3  = Gpio{ 3};
+  inline constinit auto GPIO_4  = Gpio{ 4};
+  inline constinit auto GPIO_5  = Gpio{ 5};
+  inline constinit auto GPIO_6  = Gpio{ 6};
+  inline constinit auto GPIO_7  = Gpio{ 7};
+  inline constinit auto GPIO_8  = Gpio{ 8};
+  inline constinit auto GPIO_9  = Gpio{ 9};
+  inline constinit auto GPIO_10 = Gpio{10};
+  inline constinit auto GPIO_11 = Gpio{11};
+  inline constinit auto GPIO_12 = Gpio{12};
+  inline constinit auto GPIO_13 = Gpio{13};
+  inline constinit auto GPIO_14 = Gpio{14};
+  inline constinit auto GPIO_15 = Gpio{15};
+  inline constinit auto GPIO_16 = Gpio{16};
+  inline constinit auto GPIO_17 = Gpio{17};
+  inline constinit auto GPIO_18 = Gpio{18};
+  inline constinit auto GPIO_19 = Gpio{19};
+  inline constinit auto GPIO_20 = Gpio{20};
+  inline constinit auto GPIO_21 = Gpio{21};
+  inline constinit auto GPIO_22 = Gpio{22};
+  inline constinit auto GPIO_23 = Gpio{23};
+  inline constinit auto GPIO_24 = Gpio{24};
+  inline constinit auto GPIO_25 = Gpio{25};
+  inline constinit auto GPIO_26 = Gpio{26};
+  inline constinit auto GPIO_27 = Gpio{27};
+  inline constinit auto GPIO_28 = Gpio{28};
+  inline constinit auto GPIO_29 = Gpio{29};
 
 } //namespace pico
 

@@ -51,9 +51,9 @@ public:
   }
 
 
-  [[nodiscard]] constexpr auto get_hardware_instance() const noexcept -> i2c_inst_t*
+  [[nodiscard]] constexpr auto get_hardware_instance() const noexcept -> i2c_inst_t&
   {
-    return I2C_INSTANCE(get_num());
+    return *I2C_INSTANCE(get_num());
   }
 
 
@@ -136,6 +136,9 @@ private:
 
 };
 
+  inline constinit auto I2C_0 = I2c{0};
+  inline constinit auto I2C_1 = I2c{1};
+
 }
 
-#endif // PICO_CPPI2C__HPP
+#endif // PICO_CPP_I2C__HPP

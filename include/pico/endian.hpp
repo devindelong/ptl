@@ -84,7 +84,7 @@ constexpr auto to_big(T value) noexcept -> T
   return detail::byteswap_native<std::endian::big>(value);
 }
 
-  /**
+/**
  * @brief Reverses the bytes in an integer.
  * @param value The integer.
  * @return An integer with its bytes reversed.
@@ -92,7 +92,7 @@ constexpr auto to_big(T value) noexcept -> T
 template <std::integral T>
 constexpr auto reverse(T value) noexcept -> T
 {
-  return std;:byteswap(value);
+  return std::byteswap(value);
 }
 
 

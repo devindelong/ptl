@@ -22,22 +22,9 @@ namespace pico
 {
   using irq_register_type = std::remove_extent_t<decltype(io_bank0_hw_t::intr)>;
 
-  static constexpr
-  auto IRQ_EVENTS_PER_GPIO = std::size_t{4};
-
-  static constexpr
-  auto IRQ_REGISTER_COUNT = std::extent_v<decltype(io_bank0_hw_t::intr)>;
-
-  static constexpr
-  auto IRQ_REGISTER_SIZE_BYTES = sizeof(decltype(io_bank0_hw_t::intr));
-
-  static constexpr
-  auto IRQ_REGISTER_SIZE_BITS =
-    IRQ_REGISTER_SIZE_BYTES * std::numeric_limits<unsigned char>::digits;
-
-  static constexpr
-  auto IRQ_GPIOS_PER_REGISTER = IRQ_REGISTER_SIZE_BITS / IRQ_EVENTS_PER_GPIO;
-
+  static constexpr auto IRQ_EVENTS_PER_GPIO = 4;
+  static constexpr auto IRQ_GPIOS_PER_REGISTER = 8;
+  static constexpr auto SHIFT_DIVIDE_BY_8 = 3;
 
   /**
    * @brief Gets the index of the register array for the register that contains
@@ -51,7 +38,7 @@ namespace pico
     -> std::size_t
   {
     // Divides by 8, since there are 8 GPIOs per register.
-    return gpio_num / IRQ_GPIOS_PER_REGISTER;
+    return gpio_num >> SHIFT_DIVIDE_BY_8;
   }
 
   /**
@@ -147,16 +134,14 @@ namespace pico
    * @param gpio_num The GPIO number.
    * @return
    */
-  auto Gpio::check_and_call_handler_(std::size_t gpio_num) noexcept
+  auto Gpio::call_handler_(const std::size_t gpio_num,
+                           const std::size_t events) noexcept -> void
   {
-    if (auto events = get_irq_events(gpio_num); events)
+    // Set acknowledge and call callback for gpio.
+    acknowledge_irq(gpio_num);
+    if (auto& func = callbacks_[gpio_num]; func != nullptr)
     {
-      // Set acknowledge and call callback for gpio.
-      acknowledge_irq(gpio_num);
-      if (auto& func = callbacks_[gpio_num]; func != nullptr)
-      {
-        func(Gpio{gpio_num}, static_cast<IrqLevel>(events));
-      }
+      func(Gpio{gpio_num}, static_cast<IrqLevel>(events));
     }
   }
 
@@ -170,7 +155,10 @@ namespace pico
     auto& irq_ctrl_base = get_irq_control_register();
     for (auto gpio_num : std::views::iota(0uz, system::num_bank0_gpios))
     {
-      check_and_call_handler_(gpio_num);
+      if (auto events = get_irq_events(gpio_num); events)
+      {
+        call_handler_(gpio_num, events);
+      }
     }
   }
 }
