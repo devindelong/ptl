@@ -106,7 +106,7 @@
 
 
 
-/**
+/*!
  * @brief Status register struct.
  *
  * RI RI (reset indicator) is set when the device powers up. Any time this bit
@@ -128,13 +128,13 @@ struct Status
     struct
     {
       // LSB native (little endian), MSB over i2c (big endian)
-      std::uint16_t RI: 1; /**< Reset indicator. */
-      std::uint16_t VH: 1; /**< Voltage high. */
-      std::uint16_t VL: 1; /**< Voltage low. */
-      std::uint16_t VR: 1; /**< Voltage reset. */
-      std::uint16_t HD: 1; /**< SOC low. */
-      std::uint16_t SC: 1; /**< SOC change. */
-      std::uint16_t EnVR: 1; /**< Enable voltage reset alert. */
+      std::uint16_t RI: 1; /*!< Reset indicator. */
+      std::uint16_t VH: 1; /*!< Voltage high. */
+      std::uint16_t VL: 1; /*!< Voltage low. */
+      std::uint16_t VR: 1; /*!< Voltage reset. */
+      std::uint16_t HD: 1; /*!< SOC low. */
+      std::uint16_t SC: 1; /*!< SOC change. */
+      std::uint16_t EnVR: 1; /*!< Enable voltage reset alert. */
       std::uint16_t unused2: 1;
 
       // MSB native (little endian), LSB over i2c (big endian)
@@ -198,7 +198,7 @@ constexpr auto TIME_ON = 100;
 constexpr auto TIME_OFF_SHORT = 250;
 constexpr auto TIME_OFF_LONG = 550;
 
-constinit auto LED_PIN = pico::Gpio{PICO_DEFAULT_LED_PIN};
+constinit auto HEARTBEAT_LED_PIN = pico::Gpio{PICO_DEFAULT_LED_PIN};
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constinit auto I2C_SDA_PIN = pico::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
@@ -211,19 +211,53 @@ constinit auto RFM_SCK_PIN = pico::Gpio{PICO_DEFAULT_SPI_SCK_PIN}; // 2
 constinit auto RFM_SDO_PIN = pico::Gpio{PICO_DEFAULT_SPI_TX_PIN}; // 3
 constinit auto RFM_SDI_PIN = pico::Gpio{PICO_DEFAULT_SPI_RX_PIN}; // 4
 
-auto& RFM_G0_PIN  = pico::gpio20;
-auto& RFM_CS_PIN  = pico::gpio21;
-auto& RFM_RST_PIN = pico::gpio22;
+auto& RFM_G0_PIN = pico::GPIO_20;
+auto& RFM_CS_PIN = pico::GPIO_21;
 
-constinit auto I2C_TEMP = pico::I2c{1};
+
+
+auto& BUTTON_PIN = pico::GPIO_22;
+auto& I2C_TEMP   = pico::I2C_1;
+
+
+void button_handler(pico::Gpio gpio, pico::Gpio::IrqLevel event)
+{
+  if (event == pico::Gpio::IrqLevel::Rising)
+  {
+    printf("Button released\n");
+    HEARTBEAT_LED_PIN.set_output_low();
+  }
+  else if (event == pico::Gpio::IrqLevel::Falling)
+  {
+    printf("Button pressed\n");
+    HEARTBEAT_LED_PIN.set_output_high();
+  }
+}
 
 void init_pins()
 {
-  LED_PIN.init();
-  LED_PIN.set_direction(pico::GpioDirection::Out);
 
+  // Heartbeat LED.
+  HEARTBEAT_LED_PIN.init();
+  HEARTBEAT_LED_PIN.set_direction(pico::GpioDirection::Out);
+
+  // Temp i2c.
   I2C_SDA_PIN.set_function(pico::GpioFunction::I2C);
   I2C_SCL_PIN.set_function(pico::GpioFunction::I2C);
+
+  // Button.
+  BUTTON_PIN.init();
+  BUTTON_PIN.set_direction(pico::GpioDirection::In);
+  BUTTON_PIN.pull_up();
+  BUTTON_PIN.set_irq_handler(button_handler);
+  BUTTON_PIN.enable_irq(pico::GpioIrqLevel::Falling | pico::GpioIrqLevel::Rising);
+
+  // gpio_init(INPUT_PIN);
+  // gpio_set_dir(INPUT_PIN, GPIO_IN);
+  // gpio_pull_up(INPUT_PIN);
+  //
+  // gpio_set_irq_enabled(INPUT_PIN, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);
+  // gpio_set_irq_callback(gpio_callback);
 
   // gpio_set_function(I2C_SDA_PIN, GPIO_FUNC_I2C);
   // gpio_set_function(I2C_SCL_PIN, GPIO_FUNC_I2C);
@@ -234,21 +268,21 @@ void init_pins()
   // RFM_SDO_PIN.init();
   // RFM_SDI_PIN.init();
 
-  RFM_SCK_PIN.set_function(pico::GpioFunction::SPI);
-  RFM_SDO_PIN.set_function(pico::GpioFunction::SPI);
-  RFM_SDI_PIN.set_function(pico::GpioFunction::SPI);
+  // RFM_SCK_PIN.set_function(pico::GpioFunction::SPI);
+  // RFM_SDO_PIN.set_function(pico::GpioFunction::SPI);
+  // RFM_SDI_PIN.set_function(pico::GpioFunction::SPI);
 
   // gpio_set_function(RFM_SCK_PIN, GPIO_FUNC_SPI);
   // gpio_set_function(RFM_SDO_PIN, GPIO_FUNC_SPI);
   // gpio_set_function(RFM_SDI_PIN, GPIO_FUNC_SPI);
 
-  RFM_CS_PIN.init();
-  RFM_RST_PIN.init();
-  RFM_G0_PIN.init();
-
-  RFM_G0_PIN.set_direction(pico::GpioDirection::In);
-  RFM_CS_PIN.set_direction(pico::GpioDirection::Out);
-  RFM_RST_PIN.set_direction(pico::GpioDirection::Out);
+  // RFM_CS_PIN.init();
+  // RFM_RST_PIN.init();
+  // RFM_G0_PIN.init();
+  //
+  // RFM_G0_PIN.set_direction(pico::GpioDirection::In);
+  // RFM_CS_PIN.set_direction(pico::GpioDirection::Out);
+  // RFM_RST_PIN.set_direction(pico::GpioDirection::Out);
 }
 
 
@@ -256,6 +290,7 @@ void init_pins()
 int main()
 {
   stdio_init_all();
+  irq_set_enabled(IO_IRQ_BANK0, true);
   init_pins();
 
   I2C_TEMP.init(pico::I2cBaudRate::FastPlus);
@@ -264,20 +299,16 @@ int main()
   while (true)
   {
     sht45.measure();
-    LED_PIN.set_output_high();
-    // gpio_put(LED_PIN, 1);
+    HEARTBEAT_LED_PIN.set_output_high();
     sleep_ms(TIME_ON);
 
-    LED_PIN.set_output_low();
-    // gpio_put(LED_PIN, 0);
+    HEARTBEAT_LED_PIN.set_output_low();
     sleep_ms(TIME_OFF_SHORT);
 
-    // gpio_put(LED_PIN, 1);
-    LED_PIN.set_output_high();
+    HEARTBEAT_LED_PIN.set_output_high();
     sleep_ms(TIME_ON);
 
-    // gpio_put(LED_PIN, 0);
-    LED_PIN.set_output_low();
+    HEARTBEAT_LED_PIN.set_output_low();
     sleep_ms(TIME_OFF_LONG);
 
     auto expected = sht45.read();

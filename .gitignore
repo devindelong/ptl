@@ -44,3 +44,7 @@ build/
 *.exe
 *.out
 *.app
+
+# User configs
+.clangd
+.dir-locals.el

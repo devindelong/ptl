@@ -48,6 +48,27 @@ set(PICO_CPP_CXX_VERSION cxx_std_23)
 set(PICO_CPP_LIBRARY ${CMAKE_PROJECT_NAME})
 
 # ------------------------------------------------------------------------------
+# Generate .clangd
+# ------------------------------------------------------------------------------
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_custom_command(
+  OUTPUT ${CMAKE_SOURCE_DIR}/.clangd
+  COMMAND ${CMAKE_SOURCE_DIR}/generate_clangd.sh ${CMAKE_CXX_COMPILER}
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  COMMENT "Generating .clangd from compiler include paths"
+  VERBATIM
+)
+
+add_custom_target(
+  generate_clangd ALL
+  DEPENDS ${CMAKE_SOURCE_DIR}/.clangd
+)
+
+set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_SOURCE_DIR}/.clangd)
+
+# ------------------------------------------------------------------------------
 # Traverse subdirectories
 # ------------------------------------------------------------------------------
 

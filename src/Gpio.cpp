@@ -86,7 +86,7 @@ namespace pico
   }
 
   /**
-   * @brief
+   * @brief Gets the events for the GPIO number.
    * @param gpio_num The GPIO number.
    * @return
    */
@@ -101,9 +101,8 @@ namespace pico
   }
 
    /**
-   * @brief
+   * @brief Acknowledges the IRQ event.
    * @param gpio_num The GPIO number.
-   * @return
    */
   static constexpr auto acknowledge_irq(std::size_t gpio_num) noexcept
   {
@@ -112,11 +111,6 @@ namespace pico
     io_bank0_hw->intr[index] = get_irq_events_mask(gpio_num);
   }
 
-  /**
-   * @brief
-   * @param gpio_num The GPIO number.
-   * @return
-   */
   auto Gpio::configure_irq_callback_() noexcept -> void
   {
     static auto is_configured = bool{false};
@@ -129,11 +123,6 @@ namespace pico
     }
   }
 
-  /**
-   * @brief
-   * @param gpio_num The GPIO number.
-   * @return
-   */
   auto Gpio::call_handler_(const std::size_t gpio_num,
                            const std::size_t events) noexcept -> void
   {
@@ -145,11 +134,6 @@ namespace pico
     }
   }
 
-  /**
-   * @brief
-   * @param gpio_num The GPIO number.
-   * @return
-   */
   auto Gpio::gpio_callback_handler_(void) -> void
   {
     auto& irq_ctrl_base = get_irq_control_register();

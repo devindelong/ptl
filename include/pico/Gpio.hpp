@@ -592,7 +592,7 @@ public:
 
   template <typename Callable>
   auto set_irq_handler(Callable&& func) noexcept -> void
-    requires std::invocable<IrqCallback, Gpio, IrqLevel>
+    requires std::invocable<Callable, Gpio, IrqLevel>
   {
     callbacks_[num_] = std::forward<Callable>(func);
     configure_irq_callback_();
