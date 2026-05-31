@@ -1,35 +1,33 @@
 /**
- * @file endian.hpp
- * @brief This file contains the definition for endian conversions.
- * @author Devin DeLong
- * @date 2025-01-11 (yyyy-mm-dd)
+ * @copyright Copyright (c) 2026, Devin DeLong. All rights reserved.
  *
- * @copyright Copyright (c) 2025, Devin DeLong
- *            See the LICENSE file for details.
+ * @license This code is distributed under the BSD 3-Clause License.
+ *          See the LICENSE file for the full text of the license.
+ *
+ * @author Devin DeLong
  */
 
-#ifndef PICO_CPP_ENDIAN_HPP
-#define PICO_CPP_ENDIAN_HPP
+#pragma once
 
 #include <bit>
 #include <concepts>
 
-namespace pico::endian
+namespace picocpp::endian
 {
 
-  namespace detail
-  {
-    template <std::endian Endian>
-    constexpr auto byteswap_native(std::integral auto value) noexcept -> T
-      requires (Endian != std::endian::native)
-    {
-      if constexpr (std::endian::native != Endian)
-      {
-        return std::byteswap(value);
-      }
-      return value;
-    }
-  } // namespace detail
+namespace detail
+{
+template <std::endian Endian>
+constexpr auto byteswap_native(std::integral auto value) noexcept -> T
+   requires(Endian != std::endian::native)
+{
+   if constexpr (std::endian::native != Endian)
+   {
+      return std::byteswap(value);
+   }
+   return value;
+}
+} // namespace detail
 
 /**
  * @brief Converts a little-endian integer to the native endian format.
@@ -41,7 +39,7 @@ namespace pico::endian
 template <std::integral T>
 constexpr auto from_little(T value) noexcept -> T
 {
-  return detail::byteswap_native<std::endian::little>(value);
+   return detail::byteswap_native<std::endian::little>(value);
 }
 
 /**
@@ -54,9 +52,8 @@ constexpr auto from_little(T value) noexcept -> T
 template <std::integral T>
 constexpr auto to_little(T value) noexcept -> T
 {
-  return detail::byteswap_native<std::endian::little>(value);
+   return detail::byteswap_native<std::endian::little>(value);
 }
-
 
 /**
  * @brief Converts a big-endian integer to the native endian format.
@@ -68,7 +65,7 @@ constexpr auto to_little(T value) noexcept -> T
 template <std::integral T>
 constexpr auto from_big(T value) noexcept -> T
 {
-  return detail::byteswap_native<std::endian::big>(value);
+   return detail::byteswap_native<std::endian::big>(value);
 }
 
 /**
@@ -81,7 +78,7 @@ constexpr auto from_big(T value) noexcept -> T
 template <std::integral T>
 constexpr auto to_big(T value) noexcept -> T
 {
-  return detail::byteswap_native<std::endian::big>(value);
+   return detail::byteswap_native<std::endian::big>(value);
 }
 
 /**
@@ -92,10 +89,7 @@ constexpr auto to_big(T value) noexcept -> T
 template <std::integral T>
 constexpr auto reverse(T value) noexcept -> T
 {
-  return std::byteswap(value);
+   return std::byteswap(value);
 }
 
-
-} // namespace pico::endian
-
-#endif // PICO_CPP_ENDIAN_HPP
+} // namespace picocpp::endian

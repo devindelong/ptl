@@ -1,20 +1,17 @@
 /**
- * @file endian.hpp
- * @brief This file contains the definition for endian conversions.
- * @author Devin DeLong
- * @date 2025-01-11 (yyyy-mm-dd)
+ * @copyright Copyright (c) 2026, Devin DeLong. All rights reserved.
  *
- * @copyright Copyright (c) 2025, Devin DeLong
- *            See the LICENSE file for details.
+ * @license This code is distributed under the BSD 3-Clause License.
+ *          See the LICENSE file for the full text of the license.
+ *
+ * @author Devin DeLong
  */
 
-#include "pico/crc.hpp"
+#include "picocpp/crc.hpp"
 
 #include <cstddef>
 
-namespace pico
+namespace picocpp
 {
-
-
 
 }

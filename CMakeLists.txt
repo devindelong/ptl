@@ -33,6 +33,7 @@ set(PICO_CPP_SOURCE_PATH         ${PROJECT_SOURCE_DIR}/src)
 set(PICO_CPP_EXAMPLES_PATH       ${PROJECT_SOURCE_DIR}/examples)
 set(PICO_CPP_TEST_PATH           ${PROJECT_SOURCE_DIR}/test)
 set(PICO_CPP_SCRIPTS_PATH        ${PROJECT_SOURCE_DIR}/scripts)
+set(PICO_CPP_PIO_PATH            ${PROJECT_SOURCE_DIR}/pio)
 
 
 # Append to CMake's module search paths.
@@ -54,19 +55,19 @@ set(PICO_CPP_LIBRARY ${CMAKE_PROJECT_NAME})
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_custom_command(
-  OUTPUT ${CMAKE_SOURCE_DIR}/.clangd
-  COMMAND ${CMAKE_SOURCE_DIR}/generate_clangd.sh ${CMAKE_CXX_COMPILER}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  OUTPUT ${PICO_CPP_ROOT_PATH}/.clangd
+  COMMAND ${PICO_CPP_SCRIPTS_PATH}/generate_clangd.sh ${CMAKE_CXX_COMPILER}
+  WORKING_DIRECTORY ${PICO_CPP_ROOT_PATH}
   COMMENT "Generating .clangd from compiler include paths"
   VERBATIM
 )
 
 add_custom_target(
   generate_clangd ALL
-  DEPENDS ${CMAKE_SOURCE_DIR}/.clangd
+  DEPENDS ${PICO_CPP_ROOT_PATH}/.clangd
 )
 
-set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_SOURCE_DIR}/.clangd)
+set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${PICO_CPP_ROOT_PATH}/.clangd)
 
 # ------------------------------------------------------------------------------
 # Traverse subdirectories
@@ -74,4 +75,5 @@ set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_SOURC
 
 add_subdirectory (${PICO_SDK_PATH})
 add_subdirectory (${PICO_CPP_SOURCE_PATH})
+add_subdirectory (${PICO_CPP_PIO_PATH})
 add_subdirectory (${PICO_CPP_EXAMPLES_PATH})

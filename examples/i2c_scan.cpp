@@ -20,15 +20,14 @@
 //
 // E.g. if slave addresses 0x12 and 0x34 were acknowledged.
 
-#include <stdio.h>
-#include "pico/stdlib.h"
-#include "pico/binary_info.h"
 #include "hardware/i2c.h"
-
+#include <pico/binary_info.h>
+#include <pico/stdlib.h>
+#include <stdio.h>
 
 constexpr auto I2C_BAUD_RATE = 100'000;
-constexpr auto I2C_RESERVED  = 0x78;
-constexpr auto I2C_NUM     = PICO_DEFAULT_I2C;
+constexpr auto I2C_RESERVED = 0x78;
+constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constexpr auto I2C_SDA_PIN = PICO_DEFAULT_I2C_SDA_PIN;
 constexpr auto I2C_SCL_PIN = PICO_DEFAULT_I2C_SCL_PIN;
 
@@ -36,8 +35,8 @@ constexpr auto I2C_SCL_PIN = PICO_DEFAULT_I2C_SCL_PIN;
 // These are any addresses of the form 000 0xxx or 111 1xxx
 bool is_reserved(uint8_t addr)
 {
-  auto reserved = addr & I2C_RESERVED;
-  return reserved == 0 || reserved == 0x78;
+   auto reserved = addr & I2C_RESERVED;
+   return reserved == 0 || reserved == 0x78;
 }
 
 void clear_screen()

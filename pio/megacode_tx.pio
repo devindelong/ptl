@@ -1,0 +1,72 @@
+; --------------------------------------------------------------------------------
+; RP2040 PIO Linear MegaCode Transmitter
+;
+; Linear MegaCode Protocol Specifications:
+; - 24 bits per transmission (MSB first)
+; - Each bit frame: 6ms wide
+; - Pulse width: 1ms
+; - Binary 0: Pulse in first half (0-3ms), then low for 5ms
+; - Binary 1: Low for 3ms, then pulse (3-4ms), then low for 2ms
+; - Gap between transmissions: 9ms
+; - Reset: 20ms
+; --------------------------------------------------------------------------------
+
+.program megacode_tx
+.side_set 1
+
+.wrap_target
+    pull block          side 0 [15] ; Wait for data (8.0ms, 16 cycles)
+    nop side 0 [15]
+
+bit_loop:                           ; Process bits (1.0ms, 4 cycles)
+    out x, 1            side 0 [0]  ; Get next bit (0.5ms 1 cycle)
+    jmp !x, bit0        side 0 [0]  ; Jump if 0, otherwise fall through to bit 1 (1 cycle)
+
+bit1:                               ; Transmit binary 1
+    nop                 side 0 [5]  ; 3.0ms low  (6 cycles)
+    nop                 side 1 [1]  ; 1.0ms high (2 cycles)
+    jmp next_bit        side 0 [0]  ; 0.5ms low (1 cycle)
+
+bit0:                               ; Transmit binary 0
+    nop                 side 1 [1]  ; 1ms high (4 cycles)
+    nop                 side 0 [6]  ; 3.5ms low (7 cycles)
+
+next_bit:                           ; Get the next bit
+    jmp !osre, bit_loop side 0 [0]  ; 0.5ms (1 cycle)
+.wrap
+
+% c-sdk {
+#include "hardware/clocks.h"
+
+static inline void megacode_tx_program_init(PIO pio, uint sm, uint offset, uint pin)
+{
+  // Configure the pin as PIO output
+  pio_gpio_init(pio, pin);
+  pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
+
+  // Get default state machine config
+  pio_sm_config c = megacode_tx_program_get_default_config(offset);
+
+  // Map SET pins to our output pin
+  // sm_config_set_set_pins(&c, pin, 1);
+  sm_config_set_sideset_pins(&c, pin);
+
+  // Configure clock divider for 1kHz PIO clock (1ms per cycle)
+  // This allows us to use simple delay values without splitting
+  // System clock / 1000 = desired divider
+  float div = (float)clock_get_hz(clk_sys) / 2000.0f;
+  sm_config_set_clkdiv(&c, div);
+
+  // Shift out MSB first, autopull at 24 bits
+  // This ensures OSR is refilled after exactly 24 bits are shifted out
+  sm_config_set_out_shift(&c, false, true, 24);
+
+  // Initialize state machine
+  pio_sm_init(pio, sm, offset, &c);
+  // Enable the state machine
+  pio_sm_set_enabled(pio, sm, true);
+
+  // Ensure pin starts low
+  // pio_sm_set_pins_with_mask(pio, sm, 0, 1u << pin);
+}
+%}
