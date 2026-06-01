@@ -27,6 +27,16 @@ enum class baud_rate : std::uint32_t
    FAST_PLUS = 1'000'000,
 };
 
+constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
+{
+   return I2C_INSTANCE(i2c_num);
+}
+
+constexpr auto number_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
+{
+   return I2C_NUM(i2c_object);
+}
+
 class controller
 {
  public:
@@ -36,13 +46,16 @@ class controller
     * @brief Construct from an i2c number.
     * @param i2c_num The i2c number.
     */
-   explicit constexpr controller(std::size_t i2c_num) : i2c_{I2C_INSTANCE(i2c_num)} {};
+   explicit constexpr controller(std::size_t i2c_num) : i2c_instance_{instance_from(i2c_num)} {};
 
    /**
     * @brief Get the i2c number.
     * @return The i2c number.
     */
-   [[nodiscard]] constexpr auto get_num() const noexcept -> std::size_t { return I2C_NUM(i2c_); }
+   [[nodiscard]] constexpr auto get_num() const noexcept -> std::size_t
+   {
+      return number_from(i2c_instance_);
+   }
 
    /**
     * @brief Get the i2c hardware instance.
@@ -50,27 +63,30 @@ class controller
     */
    [[nodiscard]] constexpr auto get_hardware_instance() const noexcept -> i2c_inst_t*
    {
-      return I2C_INSTANCE(get_num());
+      return i2c_instance_;
    }
 
    /**
     * @brief Initialize he i2c device with a specific baud rate.
     * @param baud_rate The baud rate.
     */
-   auto init(baud_rate speed) noexcept { return i2c_init(i2c_, std::to_underlying(speed)); }
+   auto init(baud_rate speed) noexcept
+   {
+      return i2c_init(i2c_instance_, std::to_underlying(speed));
+   }
 
    /**
     * @brief Disables the i2c hardware device.
     */
-   auto deinit() noexcept -> void { i2c_deinit(i2c_); }
+   auto deinit() noexcept -> void { i2c_deinit(i2c_instance_); }
 
    /**
     * @brief Sets the baud rate as close as possible to the desired baud rate.
     * @param baud_rate The desired baud rate.
     */
-   auto set_baud_rate(baud_rate baudrate) noexcept
+   auto set_baud_rate(baud_rate speed) noexcept
    {
-      return i2c_set_baudrate(i2c_, std::to_underlying(baudrate));
+      return i2c_set_baudrate(i2c_instance_, std::to_underlying(speed));
    }
 
    // Blocking functions ---------------------------------------------------------------------------
@@ -90,7 +106,8 @@ class controller
       -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      return to_unexpected(i2c_write_blocking(i2c_, address, data_ptr, data.size(), nostop));
+      return to_unexpected(
+         i2c_write_blocking(i2c_instance_, address, data_ptr, data.size(), nostop));
    }
 
    /**
@@ -107,7 +124,8 @@ class controller
       -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      return to_unexpected(i2c_read_blocking(i2c_, address, data_ptr, dest.size(), nostop));
+      return to_unexpected(
+         i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), nostop));
    }
 
    // Blocking timed deadline functions ------------------------------------------------------------
@@ -135,10 +153,10 @@ class controller
       bool nostop = false) noexcept -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      auto time_point_us =
-         std::chrono::time_point_cast<std::chrono::microseconds>(time_point).count();
-      auto status =
-         i2c_write_blocking_until(i2c_, address, data_ptr, data.size(), nostop, time_point.count());
+      auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
+      auto status = i2c_write_blocking_until(
+         i2c_instance_, address, data_ptr, data.size(), nostop,
+         time_point_us.time_since_epoch().count());
       return to_unexpected(status);
    }
 
@@ -165,10 +183,10 @@ class controller
       bool nostop = false) noexcept -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      auto time_point_us =
-         std::chrono::time_point_cast<std::chrono::microseconds>(time_point).count();
-      auto status =
-         i2c_read_blocking_until(i2c_, address, data_ptr, dest.size(), nostop, time_point_us);
+      auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
+      auto status = i2c_read_blocking_until(
+         i2c_instance_, address, data_ptr, dest.size(), nostop,
+         time_point_us.time_since_epoch().count());
       return to_unexpected(status);
    }
 
@@ -198,7 +216,8 @@ class controller
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
       auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
-      auto status = i2c_write_timeout_us(i2c_, address, data_ptr, data.size(), nostop, timeout);
+      auto status =
+         i2c_write_timeout_us(i2c_instance_, address, data_ptr, data.size(), nostop, timeout);
       return to_unexpected(status);
    }
 
@@ -226,7 +245,8 @@ class controller
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
       auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
-      auto status = i2c_read_timeout_us(i2c_, address, data_ptr, dest.size(), nostop, timeout_us);
+      auto status =
+         i2c_read_timeout_us(i2c_instance_, address, data_ptr, dest.size(), nostop, timeout_us);
       return to_unexpected(status);
    }
 
@@ -248,7 +268,7 @@ class controller
       }
    }
 
-   i2c_inst_t* i2c_;
+   i2c_inst_t* i2c_instance_;
 };
 
 inline constinit auto controller_0 = controller{0};
