@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "picocpp/I2c.hpp"
+#include "picocpp/i2c/controller.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,7 +23,7 @@ namespace picocpp
 /**
  * @brief Represents an SHT45 temperature and humidity sensor from Sensirion.
  */
-class Sht45
+class sht45
 {
 
  public:
@@ -31,9 +31,9 @@ class Sht45
    static constexpr auto MESSAGE_SIZE = 6;
 
    /**
-    * @brief Error codes.
+    * @brief error codes.
     */
-   enum class Error
+   enum class error
    {
       CRC_CHECK_FAILED,  /**< The CRC check failed */
       I2C_MESSAGE_FAILED /**< There was a problem with I2C communication */
@@ -42,7 +42,7 @@ class Sht45
    /**
     * @brief The measurement modes for the sensor.
     */
-   enum class Mode : std::uint8_t
+   enum class mode : std::uint8_t
    {
       HIGH_PRECISION_NOHEAT = 1,             /**< Measurement time ~6.9-8.3 ms, no heater */
       MEDIUM_PRECISION_NOHEAT = 2,           /**< Measurement time ~3.7-4.5 ms, no heater */
@@ -61,30 +61,30 @@ class Sht45
    /**
     * @brief Constructor,
     * @param i2c The I2C device to communicate over.
-    * @note The default measurement mode is Mode::HIGH_PRECISION_NOHEAT.
+    * @note The default measurement mode is mode::HIGH_PRECISION_NOHEAT.
     */
-   explicit Sht45(picocpp::I2c i2c) : i2c_{i2c}, mode_{Mode::HIGH_PRECISION_NOHEAT} {}
+   explicit sht45(picocpp::i2c::controller i2c) : i2c_{i2c}, mode_{mode::HIGH_PRECISION_NOHEAT} {}
 
    /**
     * @brief Constructor,
     * @param i2c The I2C device to communicate over.
     * @param mode The sensor's measurement mode.
     */
-   explicit Sht45(picocpp::I2c i2c, Mode mode) : i2c_{i2c}, mode_{mode} {}
+   explicit sht45(picocpp::i2c::controller i2c, mode mode) : i2c_{i2c}, mode_{mode} {}
 
    /**
     * @brief Sets the measurement mode for the SHT45 sensor.
     * @param mode The sensor's measurement mode.
     * @note This does not read or write over i2c.
     */
-   constexpr auto setmode_(Mode mode) noexcept -> void { mode_ = mode; }
+   constexpr auto setmode_(mode mode) noexcept -> void { mode_ = mode; }
 
    /**
     * @brief Gets the current measurement mode for the SHT45 sensor.
     * @param mode The sensor's measurement mode.
     * @note This does not read or write over i2c.
     */
-   [[nodiscard]] constexpr auto getmode_() const noexcept -> Mode { return mode_; }
+   [[nodiscard]] constexpr auto getmode_() const noexcept -> mode { return mode_; }
 
    /**
     * @brief Tells the to begin measuring the temperature.
@@ -109,7 +109,7 @@ class Sht45
     *
     * @note This performs an i2c read operation.
     */
-   [[nodiscard]] auto read() noexcept -> std::expected<std::tuple<float, float>, Error>;
+   [[nodiscard]] auto read() noexcept -> std::expected<std::tuple<float, float>, error>;
 
  private:
    /**
@@ -145,7 +145,7 @@ class Sht45
     * the second is the relative humidtiy.
     */
    [[nodiscard]] constexpr auto parse(std::span<const std::byte> buffer) const noexcept
-      -> std::expected<std::tuple<float, float>, Error>;
+      -> std::expected<std::tuple<float, float>, error>;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -155,7 +155,7 @@ class Sht45
     *
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
-   auto i2c_write(std::byte command) -> picocpp::I2c::expected_type;
+   auto i2c_write(std::byte command) -> picocpp::i2c::controller::result_type;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -165,14 +165,15 @@ class Sht45
     *
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
-   auto i2c_read(std::span<std::byte, MESSAGE_SIZE> buffer) -> picocpp::I2c::expected_type;
+   auto i2c_read(std::span<std::byte, MESSAGE_SIZE> buffer)
+      -> picocpp::i2c::controller::result_type;
 
  private:
    // Reference to the i2c instance.
-   picocpp::I2c i2c_;
+   picocpp::i2c::controller i2c_;
 
-   // Measurment Mode.
-   Mode mode_;
+   // Measurment mode.
+   mode mode_;
 };
 
 } // namespace picocpp

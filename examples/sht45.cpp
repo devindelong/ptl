@@ -5,8 +5,8 @@
 #include <pico/stdlib.h>
 
 #include "picocpp/Gpio.hpp"
-#include "picocpp/I2c.hpp"
-#include "picocpp/hardware/i2c/Sht45.hpp"
+#include "picocpp/i2c/controller.hpp"
+#include "picocpp/i2c/devices/sht45.hpp"
 
 constexpr auto TIME_ON = 100;
 constexpr auto TIME_OFF_SHORT = 250;
@@ -18,7 +18,7 @@ constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
 constinit auto I2C_SCL_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
 
-auto& I2C_TEMP = picocpp::I2C_1;
+auto temp_i2c = picocpp::i2c::controller_0;
 
 void init_pins()
 {
@@ -36,8 +36,8 @@ int main()
    stdio_init_all();
    init_pins();
 
-   I2C_TEMP.init(picocpp::I2cBaudRate::FastPlus);
-   picocpp::Sht45 sht45{I2C_TEMP};
+   temp_i2c.init(picocpp::i2c::baud_rate::FAST_PLUS);
+   picocpp::sht45 sht45{temp_i2c};
 
    HEARTBEAT_LED_PIN.set_output_low();
    sleep_ms(TIME_OFF_SHORT);
