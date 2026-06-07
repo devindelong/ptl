@@ -13,7 +13,7 @@
 
 #include <chrono>
 
-namespace picocpp
+namespace picocpp::chrono
 {
 
 struct absolute_clock
@@ -40,6 +40,4 @@ struct absolute_clock
    }
 };
 
-using testcl = std::chrono::steady_clock;
-
-} // namespace picocpp
+} // namespace picocpp::chrono

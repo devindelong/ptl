@@ -18,7 +18,7 @@ constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
 constinit auto I2C_SCL_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
 
-auto temp_i2c = picocpp::i2c::controller_0;
+auto& temp_i2c = picocpp::i2c::controller_0;
 
 void init_pins()
 {
@@ -36,25 +36,32 @@ int main()
    stdio_init_all();
    init_pins();
 
-   temp_i2c.init(picocpp::i2c::baud_rate::FAST_PLUS);
-   picocpp::sht45 sht45{temp_i2c};
+   temp_i2c.init(picocpp::i2c::baud_rate::fast);
+   picocpp::i2c::sht45 sht45{temp_i2c};
 
-   HEARTBEAT_LED_PIN.set_output_low();
-   sleep_ms(TIME_OFF_SHORT);
-
-   HEARTBEAT_LED_PIN.set_output_high();
-   sleep_ms(TIME_ON);
-
-   HEARTBEAT_LED_PIN.set_output_low();
-   sleep_ms(TIME_OFF_LONG);
-
-   if (auto measurement = sht45.read())
+   while (true)
    {
-      const auto [temp, rh] = measurement.value();
-      printf("Temp: %f, RH: %f \n", temp * 9.0 / 5.0 + 32.0, rh);
-   }
-   else
-   {
-      printf("Could not read from SHT45 \n");
+      sht45.measure();
+      HEARTBEAT_LED_PIN.set_output_low();
+      sleep_ms(TIME_OFF_SHORT);
+
+      HEARTBEAT_LED_PIN.set_output_high();
+      sleep_ms(TIME_ON);
+
+      HEARTBEAT_LED_PIN.set_output_low();
+      sleep_ms(TIME_OFF_LONG);
+
+      HEARTBEAT_LED_PIN.set_output_high();
+      sleep_ms(TIME_ON);
+
+      if (auto measurement = sht45.read())
+      {
+         const auto [temp, rh] = measurement.value();
+         printf("Temp: %f, RH: %f \n", temp * 9.0 / 5.0 + 32.0, rh);
+      }
+      else
+      {
+         printf("Could not read from SHT45 \n");
+      }
    }
 }

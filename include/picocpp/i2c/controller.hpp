@@ -22,9 +22,9 @@ namespace picocpp::i2c
 
 enum class baud_rate : std::uint32_t
 {
-   STANDARD = 100'000,
-   FAST = 400'000,
-   FAST_PLUS = 1'000'000,
+   standard = 100'000,
+   fast = 400'000,
+   fast_plus = 1'000'000,
 };
 
 constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
@@ -215,9 +215,9 @@ class controller
       bool nostop = false) noexcept -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
-      auto status =
-         i2c_write_timeout_us(i2c_instance_, address, data_ptr, data.size(), nostop, timeout);
+      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout);
+      auto status = i2c_write_timeout_us(
+         i2c_instance_, address, data_ptr, data.size(), nostop, timeout_us.count());
       return to_unexpected(status);
    }
 
@@ -244,9 +244,9 @@ class controller
       bool nostop = false) noexcept -> result_type
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
-      auto status =
-         i2c_read_timeout_us(i2c_instance_, address, data_ptr, dest.size(), nostop, timeout_us);
+      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout);
+      auto status = i2c_read_timeout_us(
+         i2c_instance_, address, data_ptr, dest.size(), nostop, timeout_us.count());
       return to_unexpected(status);
    }
 
