@@ -29,11 +29,13 @@ enum class baud_rate : std::uint32_t
 
 constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
 {
+   assert(i2c_num == 0 || i2c_num == 1);
    return I2C_INSTANCE(i2c_num);
 }
 
-constexpr auto number_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
+constexpr auto index_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
 {
+   assert(i2c_object == i2c0 || i2c_object == i2c1);
    return I2C_NUM(i2c_object);
 }
 
@@ -52,9 +54,9 @@ class controller
     * @brief Get the i2c number.
     * @return The i2c number.
     */
-   [[nodiscard]] constexpr auto get_num() const noexcept -> std::size_t
+   [[nodiscard]] constexpr auto get_index() const noexcept -> std::size_t
    {
-      return number_from(i2c_instance_);
+      return index_from(i2c_instance_);
    }
 
    /**
@@ -260,7 +262,7 @@ class controller
    {
       if (status < 0)
       {
-         return std::unexpected(static_cast<pico_error_codes>(status));
+         return std::unexpected{static_cast<pico_error_codes>(status)};
       }
       else
       {
