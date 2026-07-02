@@ -8,12 +8,11 @@
  */
 
 #include "picocpp/i2c/devices/max17048.hpp"
+#include "picocpp/bit.hpp"
 #include "picocpp/i2c/controller.hpp"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <span>
 
 namespace picocpp::i2c
@@ -184,59 +183,29 @@ constexpr auto max17048::to_uint16(std::span<const std::byte> buffer) noexcept
           std::to_integer<register_value_type>(buffer[1]);
 }
 
-constexpr auto max17048::convert_sdk_error(pico_error_codes sdk_error) noexcept -> i2c_error
-{
-   switch (sdk_error)
-   {
-   case PICO_ERROR_GENERIC:
-      return i2c_error::device_not_found;
-   case PICO_ERROR_TIMEOUT:
-      return i2c_error::timed_out;
-   default:
-      return i2c_error::unknown;
-   }
-}
-
 auto max17048::i2c_write(std::span<const std::byte> data, bool nostop) noexcept
    -> expected_type<void>
 {
-   auto transform_value = [&](std::size_t bytes_transferred) -> expected_type<void>
-   {
-      if (bytes_transferred < data.size())
-         return std::unexpected{i2c_error::incomplete_transfer};
-      return expected_type<void>{};
-   };
-
-   return i2c_controller_.write_blocking(i2c_address, data, nostop)
-      .transform_error(&max17048::convert_sdk_error)
-      .and_then(transform_value);
+   return i2c_controller_.write_blocking(i2c_address, data, nostop);
 }
 
 auto max17048::i2c_read() noexcept -> expected_type<register_value_type>
 {
-   auto buffer = receive_buffer_type{};
-   auto transform_value = [&](std::size_t bytes_transferred) -> expected_type<register_value_type>
-   {
-      if (bytes_transferred < buffer.size())
-         return std::unexpected{i2c_error::incomplete_transfer};
-      return to_uint16(buffer);
-   };
+   auto transform_value = [&](auto&& buffer) -> expected_type<register_value_type>
+   { return to_uint16(buffer); };
 
-   return i2c_controller_.read_blocking(i2c_address, buffer)
-      .transform_error(&max17048::convert_sdk_error)
-      .and_then(transform_value);
+   return i2c_controller_.read_blocking<2>(i2c_address).and_then(transform_value);
 }
 
 auto max17048::read_register(std::byte reg) noexcept -> expected_type<register_value_type>
 {
-   auto rx_buffer = receive_buffer_type{};
    return i2c_write({std::addressof(reg), 1}, true).and_then([this]() { return i2c_read(); });
 }
 
 auto max17048::write_register(std::byte reg, register_value_type value) noexcept
    -> expected_type<void>
 {
-   const auto tx_buffer = transmit_buffer_type{
+   const auto tx_buffer = {
       reg,                                // register
       static_cast<std::byte>(value >> 8), // high byte
       static_cast<std::byte>(value),      // low byte

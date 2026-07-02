@@ -11,9 +11,12 @@
 
 #include <hardware/i2c.h>
 
+#include "picocpp/chrono.hpp"
+
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <pico/error.h>
 #include <span>
 #include <utility>
 
@@ -27,22 +30,25 @@ enum class baud_rate : std::uint32_t
    fast_plus = 1'000'000,
 };
 
-constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
+/**
+ * @brief
+ */
+enum class transfer_error
 {
-   assert(i2c_num == 0 || i2c_num == 1);
-   return I2C_INSTANCE(i2c_num);
-}
-
-constexpr auto index_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
-{
-   assert(i2c_object == i2c0 || i2c_object == i2c1);
-   return I2C_NUM(i2c_object);
-}
+   device_not_found,
+   timed_out,
+   incomplete_transfer,
+   unknown
+};
 
 class controller
 {
  public:
-   using result_type = std::expected<std::size_t, pico_error_codes>;
+   template <std::size_t N>
+   using byte_array = std::array<std::byte, N>;
+
+   template <typename T>
+   using expected_type = std::expected<T, transfer_error>;
 
    /**
     * @brief Construct from an i2c number.
@@ -101,15 +107,15 @@ class controller
     * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
     * next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes written on success, otherwise PICO_ERROR_GENERIC on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
    auto write_blocking(
-      std::uint8_t address, std::span<const std::byte> data, bool nostop = false) noexcept
-      -> result_type
+      std::uint8_t address, std::span<const std::byte> source, bool nostop = false) noexcept
+      -> expected_type<void>
    {
-      auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      return to_unexpected(
-         i2c_write_blocking(i2c_instance_, address, data_ptr, data.size(), nostop));
+      auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
+      auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, data.size(), nostop);
+      return to_unexpected(status, source.size());
    }
 
    /**
@@ -120,14 +126,34 @@ class controller
     * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
     * next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes read on success, otherwise PICO_ERROR_GENERIC on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
    auto read_blocking(std::uint8_t address, std::span<std::byte> dest, bool nostop = false) noexcept
-      -> result_type
+      -> expected_type<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      return to_unexpected(
-         i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), nostop));
+      auto status = i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), nostop);
+      return to_unexpected(status, dest.size());
+   }
+
+   /**
+    * @brief Attempt to read data from an i2c device.
+    *
+    * @tparam NumBytes he number of bytes to read.
+    *
+    * @param address The 7-bit address of the device to write to.
+    * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
+    * next transfer, a restart is used instead of a start.
+    *
+    * @return An expeceted with a byte array on success, otherwise an unexpected.
+    */
+   template <std::size_t NumBytes>
+   auto read_blocking(std::uint8_t address, bool nostop = false) noexcept
+      -> expected_type<byte_array<NumBytes>>
+   {
+      auto dest = byte_array<NumBytes>{};
+      return read_blocking(address, dest, nostop)
+         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
    }
 
    // Blocking timed deadline functions ------------------------------------------------------------
@@ -135,61 +161,77 @@ class controller
    /**
     * @brief Attempt to write data to an i2c device until an absolute time.
     *
-    * Error code returns values are
-    * - PICO_ERROR_GENERIC if the device was not acknowledged.
-    * - PICO_ERROR_TIMEOUT if a timout occurs.
-    *
     * @param address The 7-bit address of the device to write to.
     * @param data The data to send to the device.
     * @param time_point An absolute time to wait for the transfer to complete.
     * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
     * next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes written on success, otherwise an error code on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
-   template <typename Clock, typename Duration>
    auto write_blocking_until(
       std::uint8_t address,
-      std::span<const std::byte> data,
-      std::chrono::time_point<Clock, Duration> time_point,
-      bool nostop = false) noexcept -> result_type
+      std::span<const std::byte> source,
+      chrono::chrono_time_point auto time_point,
+      bool nostop = false) -> expected_type<void>
    {
-      auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
+      auto source_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
+
+      // Do the write with the pico-sdk for now.
       auto status = i2c_write_blocking_until(
-         i2c_instance_, address, data_ptr, data.size(), nostop,
-         time_point_us.time_since_epoch().count());
-      return to_unexpected(status);
+         i2c_instance_, address, source_ptr, source.size(), nostop, to_microseconds(time_point));
+
+      // Convert the pico-sdk error to std::expected.
+      return to_unexpected(status, source.size());
    }
 
    /**
     * @brief Attempt to read data from an i2c device until an absolute time.
     *
-    * Error code returns values are
-    * - PICO_ERROR_GENERIC if the device was not acknowledged.
-    * - PICO_ERROR_TIMEOUT if a timout occurs.
-    *
     * @param address The 7-bit address of the device to write to.
     * @param dest The data to write the respose to.
     * @param time_point An absolute time to wait for the transfer to complete.
-    * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
-    * next transfer, a restart is used instead of a start.
+    * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On
+    * the next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes read on success, otherwise an error code on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
-   template <typename Clock, typename Duration>
    auto read_blocking_until(
       std::uint8_t address,
       std::span<std::byte> dest,
-      std::chrono::time_point<Clock, Duration> time_point,
-      bool nostop = false) noexcept -> result_type
+      chrono::chrono_time_point auto time_point,
+      bool nostop = false) -> expected_type<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
+
+      // Do the read with the pico-sdk for now.
       auto status = i2c_read_blocking_until(
-         i2c_instance_, address, data_ptr, dest.size(), nostop,
-         time_point_us.time_since_epoch().count());
-      return to_unexpected(status);
+         i2c_instance_, address, data_ptr, dest.size(), nostop, to_microseconds(time_point));
+
+      // Convert the pico-sdk error to std::expected
+      return to_unexpected(status, dest.size());
+   }
+
+   /**
+    * @brief Attempt to read data from an i2c device until an absolute time.
+    *
+    * @tparam NumBytes The number of bytes to read.
+    *
+    * @param address The 7-bit address of the device to write to.
+    * @param time_point An absolute time to wait for the transfer to complete.
+    * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On
+    * the next transfer, a restart is used instead of a start.
+    *
+    * @return An expeceted with a byte array on success, otherwise an unexpected.
+    */
+   template <std::size_t NumBytes>
+   auto read_blocking_until(
+      std::uint8_t address, chrono::chrono_time_point auto time_point, bool nostop = false)
+      -> expected_type<byte_array<NumBytes>>
+   {
+      auto dest = byte_array<NumBytes>{};
+      return read_blocking_until(address, to_microseconds(time_point), dest, nostop)
+         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
    }
 
    // Blocking timeout functions -------------------------------------------------------------------
@@ -197,38 +239,28 @@ class controller
    /**
     * @brief Attempt to write data to an i2c device for a relative time duration.
     *
-    * Error code returns values are
-    * - PICO_ERROR_GENERIC if the device was not acknowledged.
-    * - PICO_ERROR_TIMEOUT if a timout occurs.
-    *
     * @param address The 7-bit address of the device to write to.
     * @param data The data to send to the device.
     * @param timeout A relative time duration to wait for the transfer to complete.
     * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
     * next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes written on success, otherwise an error code on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
-   template <typename Rep, typename Period>
    auto write_blocking_for(
       std::uint8_t address,
-      std::span<const std::byte> data,
-      std::chrono::duration<Rep, Period> timeout,
-      bool nostop = false) noexcept -> result_type
+      std::span<const std::byte> source,
+      chrono::chrono_duration auto timeout,
+      bool nostop = false) noexcept -> expected_type<void>
    {
-      auto data_ptr = reinterpret_cast<std::uint8_t const*>(data.data());
-      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout);
+      auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
       auto status = i2c_write_timeout_us(
-         i2c_instance_, address, data_ptr, data.size(), nostop, timeout_us.count());
-      return to_unexpected(status);
+         i2c_instance_, address, data_ptr, source.size(), nostop, to_microseconds(timeout));
+      return to_unexpected(status, source.size());
    }
 
    /**
     * @brief Attempt to read data from an i2c device for a relative time duration.
-    *
-    * Error code returns values are
-    * - PICO_ERROR_GENERIC if the device was not acknowledged.
-    * - PICO_ERROR_TIMEOUT if a timout occurs.
     *
     * @param address The 7-bit address of the device to read from.
     * @param dest The data to write the respose to.
@@ -236,38 +268,98 @@ class controller
     * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
     * next transfer, a restart is used instead of a start.
     *
-    * @return The number of bytes read on success, otherwise an error code on failure.
+    * @return An expeceted on success, otherwise an unexpected.
     */
-   template <typename Rep, typename Period>
    auto read_blocking_for(
       std::uint8_t address,
       std::span<std::byte> dest,
-      std::chrono::duration<Rep, Period> timeout,
-      bool nostop = false) noexcept -> result_type
+      chrono::chrono_duration auto timeout,
+      bool nostop = false) noexcept -> expected_type<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      auto timeout_us = std::chrono::duration_cast<std::chrono::microseconds>(timeout);
       auto status = i2c_read_timeout_us(
-         i2c_instance_, address, data_ptr, dest.size(), nostop, timeout_us.count());
-      return to_unexpected(status);
+         i2c_instance_, address, data_ptr, dest.size(), nostop, to_microseconds(timeout));
+      return to_unexpected(status, dest.size());
+   }
+
+   /**
+    * @brief Attempt to read data from an i2c device for a relative time duration.
+    *
+    * @tparam NumBytes The number of bytes to read.
+    *
+    * @param address The 7-bit address of the device to read from.
+    * @param timeout A relative time duration to wait for the transfer to complete.
+    * @param nostop If true, master retains control of the bus, and a stop bit is not sent. On the
+    * next transfer, a restart is used instead of a start.
+    *
+    * @return An expeceted with a byte array on success, otherwise an unexpected.
+    */
+   template <std::size_t NumBytes>
+   auto read_blocking_for(
+      std::uint8_t address, chrono::chrono_duration auto timeout, bool nostop = false)
+      -> expected_type<byte_array<NumBytes>>
+   {
+      auto dest = byte_array<NumBytes>{};
+      return read_blocking_for(address, to_microseconds(timeout), dest, nostop)
+         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
    }
 
  private:
+   static constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
+   {
+      assert(i2c_num == 0 || i2c_num == 1);
+      return I2C_INSTANCE(i2c_num);
+   }
+
+   static constexpr auto index_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
+   {
+      assert(i2c_object == i2c0 || i2c_object == i2c1);
+      return I2C_NUM(i2c_object);
+   }
+
+   static constexpr auto convert_sdk_error(pico_error_codes sdk_error) noexcept -> transfer_error
+   {
+      switch (sdk_error)
+      {
+      case PICO_ERROR_GENERIC:
+         return transfer_error::device_not_found;
+      case PICO_ERROR_TIMEOUT:
+         return transfer_error::timed_out;
+      default:
+         return transfer_error::unknown;
+      }
+   }
+
    /**
     * @brief Utility to convert return codes to std::unexpected.
     * @param status Pico SDK integral return status code.
     * @return For an error code, std::unexpected, otherwise std::expected.
     */
-   constexpr auto to_unexpected(int status) const noexcept -> result_type
+   [[nodiscard]] static constexpr auto
+   to_unexpected(int status, std::size_t num_bytes_read_or_written) noexcept -> expected_type<void>
    {
       if (status < 0)
       {
-         return std::unexpected{static_cast<pico_error_codes>(status)};
+         return std::unexpected{convert_sdk_error(static_cast<pico_error_codes>(status))};
       }
-      else
+
+      if (status < num_bytes_read_or_written)
       {
-         return static_cast<std::size_t>(status);
+         return std::unexpected{transfer_error::incomplete_transfer};
       }
+
+      return {};
+   }
+
+   [[nodiscard]] auto to_microseconds(chrono::chrono_time_point auto time_point)
+   {
+      auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
+      return time_point_us.time_since_epoch().count();
+   }
+
+   [[nodiscard]] auto to_microseconds(chrono::chrono_duration auto duration)
+   {
+      return std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
    }
 
    i2c_inst_t* i2c_instance_;
