@@ -163,7 +163,7 @@ class sht45
     *
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
-   auto i2c_write(std::byte command) noexcept -> controller::result_type;
+   auto i2c_write(std::byte command) noexcept -> controller::expected_type<void>;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -174,7 +174,7 @@ class sht45
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
    auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-      -> controller::result_type;
+      -> controller::expected_type<void>;
 
  private:
    // Reference to the i2c instance.

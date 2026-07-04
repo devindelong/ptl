@@ -114,7 +114,7 @@ class controller
       -> expected_type<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
-      auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, data.size(), nostop);
+      auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, source.size(), nostop);
       return to_unexpected(status, source.size());
    }
 

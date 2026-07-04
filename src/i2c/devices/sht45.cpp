@@ -86,14 +86,14 @@ constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
    }
 }
 
-auto sht45::i2c_write(std::byte command) noexcept -> controller::result_type
+auto sht45::i2c_write(std::byte command) noexcept -> controller::expected_type<void>
 {
    using namespace std::chrono_literals;
    return i2c_controller_.write_blocking_for(i2c_address, {std::addressof(command), 1}, 10ms);
 }
 
 auto sht45::i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-   -> controller::result_type
+   -> controller::expected_type<void>
 {
    using namespace std::chrono_literals;
    return i2c_controller_.read_blocking_for(i2c_address, buffer, 10ms);

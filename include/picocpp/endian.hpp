@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <array>
 #include <bit>
 #include <concepts>
 
@@ -18,7 +19,7 @@ namespace picocpp::endian
 namespace detail
 {
 template <std::endian Endian>
-constexpr auto byteswap_native(std::integral auto value) noexcept -> T
+constexpr auto byteswap_native(std::integral auto value) noexcept -> auto
    requires(Endian != std::endian::native)
 {
    if constexpr (std::endian::native != Endian)
