@@ -91,12 +91,12 @@ constexpr auto hibernate_disable = std::uint16_t{0x0000};
 auto max17048::alert_flags::from_int(register_value_type raw) noexcept -> alert_flags
 {
    return {
-      .reset_indicator = static_cast<bool>(raw & bit_value(8)),
-      .voltage_high = static_cast<bool>(raw & bit_value(9)),
-      .voltage_low = static_cast<bool>(raw & bit_value(10)),
-      .voltage_reset = static_cast<bool>(raw & bit_value(11)),
-      .soc_low = static_cast<bool>(raw & bit_value(12)),
-      .soc_change = static_cast<bool>(raw & bit_value(13))};
+      .reset_indicator = static_cast<bool>(bitval(raw, 8)),
+      .voltage_high = static_cast<bool>(bitval(raw, 9)),
+      .voltage_low = static_cast<bool>(bitval(raw, 10)),
+      .voltage_reset = static_cast<bool>(bitval(raw, 11)),
+      .soc_low = static_cast<bool>(bitval(raw, 12)),
+      .soc_change = static_cast<bool>(bitval(raw, 13))};
 }
 
 // --------------------------------------------------------------------------
@@ -152,8 +152,7 @@ auto max17048::read_precise_charge() noexcept -> expected_type<float>
 
 [[nodiscard]] auto max17048::read_alerts() noexcept -> expected_type<alert_flags>
 {
-   return read_register(status_register)
-      .transform([](register_value_type raw) { return alert_flags::from_int(raw); });
+   return read_register(status_register).transform(&alert_flags::from_int);
 }
 
 auto max17048::clear_alerts() noexcept -> expected_type<void>
@@ -176,13 +175,6 @@ auto max17048::reset() noexcept -> expected_type<void>
 // Private Members (max17048)
 // --------------------------------------------------------------------------
 
-constexpr auto max17048::to_uint16(std::span<const std::byte> buffer) noexcept
-   -> register_value_type
-{
-   return (std::to_integer<register_value_type>(buffer[0]) << 8) |
-          std::to_integer<register_value_type>(buffer[1]);
-}
-
 auto max17048::i2c_write(std::span<const std::byte> data, bool nostop) noexcept
    -> expected_type<void>
 {
@@ -191,10 +183,8 @@ auto max17048::i2c_write(std::span<const std::byte> data, bool nostop) noexcept
 
 auto max17048::i2c_read() noexcept -> expected_type<register_value_type>
 {
-   auto transform_value = [&](auto&& buffer) -> expected_type<register_value_type>
-   { return to_uint16(buffer); };
-
-   return i2c_controller_.read_blocking<2>(i2c_address).and_then(transform_value);
+   return i2c_controller_.read_blocking<2>(i2c_address)
+      .transform(from_bytes_big<register_value_type>);
 }
 
 auto max17048::read_register(std::byte reg) noexcept -> expected_type<register_value_type>

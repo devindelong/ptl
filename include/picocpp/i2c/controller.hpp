@@ -305,18 +305,27 @@ class controller
    }
 
  private:
+   /**
+    * @brief Gets the pico-sdk i2c object  pointer from the i2c index.
+    */
    static constexpr auto instance_from(std::size_t i2c_num) noexcept -> i2c_inst_t*
    {
       assert(i2c_num == 0 || i2c_num == 1);
       return I2C_INSTANCE(i2c_num);
    }
 
+   /**
+    * @brief Gets the index from the pico-sdk i2c object pointer.
+    */
    static constexpr auto index_from(i2c_inst_t* i2c_object) noexcept -> std::size_t
    {
       assert(i2c_object == i2c0 || i2c_object == i2c1);
       return I2C_NUM(i2c_object);
    }
 
+   /**
+    * @brief Converts the pico-sdk error to a library-local erorr type.
+    */
    static constexpr auto convert_sdk_error(pico_error_codes sdk_error) noexcept -> transfer_error
    {
       switch (sdk_error)
@@ -338,11 +347,13 @@ class controller
    [[nodiscard]] static constexpr auto
    to_unexpected(int status, std::size_t num_bytes_read_or_written) noexcept -> expected_type<void>
    {
+      // Return the usual pico-sdk error code.
       if (status < 0)
       {
          return std::unexpected{convert_sdk_error(static_cast<pico_error_codes>(status))};
       }
 
+      // Return an incomplete transfer error code instead of the number of bytes written.
       if (status < num_bytes_read_or_written)
       {
          return std::unexpected{transfer_error::incomplete_transfer};
@@ -351,12 +362,18 @@ class controller
       return {};
    }
 
+   /**
+    * @brief Converts a chrono time point to microsecond ticks since epoch.
+    */
    [[nodiscard]] auto to_microseconds(chrono::chrono_time_point auto time_point)
    {
       auto time_point_us = std::chrono::time_point_cast<std::chrono::microseconds>(time_point);
       return time_point_us.time_since_epoch().count();
    }
 
+   /**
+    * @brief Converts a chrono duration to microsecond ticks.
+    */
    [[nodiscard]] auto to_microseconds(chrono::chrono_duration auto duration)
    {
       return std::chrono::duration_cast<std::chrono::microseconds>(duration).count();

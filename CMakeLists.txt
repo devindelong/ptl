@@ -43,7 +43,7 @@ list(APPEND CMAKE_MODULE_PATH ${PICO_CPP_CMAKE_MODULE_PATH})
 pico_sdk_init()
 
 # Create a variable for C++ version to use globally.
-set(PICO_CPP_CXX_VERSION cxx_std_23)
+set(PICO_CPP_CXX_VERSION cxx_std_26)
 
 # pico-cpp library
 set(PICO_CPP_LIBRARY ${CMAKE_PROJECT_NAME})

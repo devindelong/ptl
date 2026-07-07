@@ -13,14 +13,13 @@
 #include <bit>
 #include <concepts>
 
-namespace picocpp::endian
+namespace picocpp
 {
 
 namespace detail
 {
 template <std::endian Endian>
-constexpr auto byteswap_native(std::integral auto value) noexcept -> auto
-   requires(Endian != std::endian::native)
+constexpr auto byteswap_native(std::integral auto value) noexcept -> std::integral auto
 {
    if constexpr (std::endian::native != Endian)
    {
@@ -37,8 +36,7 @@ constexpr auto byteswap_native(std::integral auto value) noexcept -> auto
  * @return If the native endian-ness is not little endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-template <std::integral T>
-constexpr auto from_little(T value) noexcept -> T
+constexpr auto from_little_endian(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::little>(value);
 }
@@ -50,8 +48,7 @@ constexpr auto from_little(T value) noexcept -> T
  * @return If the native endian-ness is not little endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-template <std::integral T>
-constexpr auto to_little(T value) noexcept -> T
+constexpr auto to_little_endian(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::little>(value);
 }
@@ -63,8 +60,7 @@ constexpr auto to_little(T value) noexcept -> T
  * @return If the native endian-ness is not big endian, then this returns an integer with
  * the reversed bytes from value. Otherwise returns value unchanged.
  */
-template <std::integral T>
-constexpr auto from_big(T value) noexcept -> T
+constexpr auto from_big_endian(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::big>(value);
 }
@@ -76,8 +72,7 @@ constexpr auto from_big(T value) noexcept -> T
  * @return If the native endian-ness is not big endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-template <std::integral T>
-constexpr auto to_big(T value) noexcept -> T
+constexpr auto to_big_endian(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::big>(value);
 }
@@ -87,10 +82,9 @@ constexpr auto to_big(T value) noexcept -> T
  * @param value The integer.
  * @return An integer with its bytes reversed.
  */
-template <std::integral T>
-constexpr auto reverse(T value) noexcept -> T
+constexpr auto endian_reverse(std::integral auto value) noexcept -> std::integral auto
 {
    return std::byteswap(value);
 }
 
-} // namespace picocpp::endian
+} // namespace picocpp

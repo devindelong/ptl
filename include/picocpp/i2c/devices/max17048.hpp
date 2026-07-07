@@ -13,7 +13,6 @@
 
 #include <pico/error.h>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -122,14 +121,6 @@ class max17048
    auto reset() noexcept -> expected_type<void>;
 
  private:
-   /**
-    * @brief Converts a byte array to a uint16_t integer.
-    * @return The 16-bit integral value of a 2-byte array.
-    */
-   [[nodiscard]]
-   static constexpr auto to_uint16(std::span<const std::byte> buffer) noexcept
-      -> register_value_type;
-
    /**
     * @brief
     *
