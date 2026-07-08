@@ -19,11 +19,11 @@ namespace picocpp::i2c
 {
 namespace
 {
-// The 7-bit i2c address of the device.
-constexpr auto i2c_address = std::uint8_t{0x36};
 
-// ── Table 2. Register Summary ────────────────────────────────────────────────
-//
+// ---------------------------------------------------------------------------------------------|
+//                                                                                              |
+// Table 2. Register Summary                                                                    |
+//                                                                                              |
 // | Addr    | Name      | LSB           | R/W | Default | Description                          |
 // |---------|-----------|---------------|-----|---------|--------------------------------------|
 // | 0x02    | VCELL     | 78.125uV/cell | R   | —       | ADC measurement of VCELL             |
@@ -38,6 +38,8 @@ constexpr auto i2c_address = std::uint8_t{0x36};
 // | 0x1A    | STATUS    | —             | R/W | 0x01__  | Alert status: VH, VL, VR, HD, SC, RI |
 // | 0x40–7F | TABLE     | —             | W   | —       | Battery model parameters             |
 // | 0xFE    | CMD       | —             | R/W | 0xFFFF  | Sends POR command                    |
+//                                                                                              |
+// ---------------------------------------------------------------------------------------------|
 
 // ADC measurement of VCELL
 constexpr auto vcell_register = std::byte{0x02};
@@ -105,7 +107,7 @@ auto max17048::alert_flags::from_int(register_value_type raw) noexcept -> alert_
 
 auto max17048::read_version() noexcept -> expected_type<register_value_type>
 {
-   return read_register(version_register);
+   return read_register_(version_register);
 }
 
 auto max17048::read_voltage() noexcept -> expected_type<std::uint32_t>
@@ -115,93 +117,82 @@ auto max17048::read_voltage() noexcept -> expected_type<std::uint32_t>
    // 1 LSB = 78.125µV, full 16-bit value
    // voltage_mV = raw * 78125 / 1000000
    //            = raw * 5 / 64
-   return read_register(vcell_register)
+   return read_register_(vcell_register)
       .transform([](register_value_type raw)
                  { return (static_cast<std::uint32_t>(raw) * 5u) / 64u; });
 }
 
-auto max17048::read_raw_charge() noexcept -> expected_type<std::tuple<std::uint8_t, std::uint8_t>>
+auto max17048::read_charge() noexcept -> expected_type<state_of_charge>
 {
    // State of charge as a raw 16-bit value.
    //   Bits [15:8] — integer percent (0–100)
    //   Bits  [7:0] — fractional 1/256 percent
-   return read_register(soc_register)
+   return read_register_(soc_register)
       .transform(
-         [](register_value_type raw)
+         [](register_value_type raw) -> state_of_charge
          {
-            return std::make_tuple(
-               static_cast<std::uint8_t>((raw & 0xFF00) >> 8),
-               static_cast<std::uint8_t>(raw & 0x00FF));
+            auto bytes = to_bytes_big(raw);
+            return {to_underlying(bytes[0]), to_underlying(bytes[1])};
          });
-}
-
-auto max17048::read_charge() noexcept -> expected_type<std::uint8_t>
-{
-   return read_raw_charge().transform([](auto charge) { return std::get<0>(charge); });
 }
 
 auto max17048::read_precise_charge() noexcept -> expected_type<float>
 {
-   return read_raw_charge().transform(
-      [](auto charge)
+   return read_charge().transform(
+      [](auto const& charge)
       {
-         return static_cast<float>(std::get<0>(charge)) +
-                static_cast<float>(std::get<1>(charge)) / 256.0f;
+         return static_cast<float>(charge.integer_percent) +
+                static_cast<float>(charge.fractional_percent) / 256.0f;
       });
 }
 
 [[nodiscard]] auto max17048::read_alerts() noexcept -> expected_type<alert_flags>
 {
-   return read_register(status_register).transform(&alert_flags::from_int);
+   return read_register_(status_register).transform(&alert_flags::from_int);
 }
 
 auto max17048::clear_alerts() noexcept -> expected_type<void>
 {
    // Not going to work properly.
-   return write_register(status_register, 0x0000);
+   return write_register_(status_register, 0x0000);
 }
 
 auto max17048::quick_start() noexcept -> expected_type<void>
 {
-   return write_register(mode_register, mode_quick_start);
+   return write_register_(mode_register, mode_quick_start);
 }
 
 auto max17048::reset() noexcept -> expected_type<void>
 {
-   return write_register(command_register, command_por);
+   return write_register_(command_register, command_por);
 }
 
 // --------------------------------------------------------------------------
 // Private Members (max17048)
 // --------------------------------------------------------------------------
 
-auto max17048::i2c_write(std::span<const std::byte> data, bool nostop) noexcept
+auto max17048::i2c_write_(std::span<const std::byte> data, bool nostop) noexcept
    -> expected_type<void>
 {
-   return i2c_controller_.write_blocking(i2c_address, data, nostop);
+   return i2c_controller_.write_blocking(address, data, nostop);
 }
 
-auto max17048::i2c_read() noexcept -> expected_type<register_value_type>
+auto max17048::i2c_read_() noexcept -> expected_type<register_value_type>
 {
-   return i2c_controller_.read_blocking<2>(i2c_address)
-      .transform(from_bytes_big<register_value_type>);
+   return i2c_controller_.read_blocking<2>(address).transform(from_bytes_big<register_value_type>);
 }
 
-auto max17048::read_register(std::byte reg) noexcept -> expected_type<register_value_type>
+auto max17048::read_register_(std::byte reg) noexcept -> expected_type<register_value_type>
 {
-   return i2c_write({std::addressof(reg), 1}, true).and_then([this]() { return i2c_read(); });
+   return i2c_write_({std::addressof(reg), 1}, true).and_then([this]() { return i2c_read_(); });
 }
 
-auto max17048::write_register(std::byte reg, register_value_type value) noexcept
+auto max17048::write_register_(std::byte reg, register_value_type value) noexcept
    -> expected_type<void>
 {
-   const auto tx_buffer = {
-      reg,                                // register
-      static_cast<std::byte>(value >> 8), // high byte
-      static_cast<std::byte>(value),      // low byte
-   };
-
-   return i2c_write(tx_buffer);
+   auto tx_buffer = byte_array<3>{reg};
+   to_bytes_big(value, std::span{tx_buffer}.last<2>());
+   return i2c_write_(tx_buffer);
 }
 
 } // namespace picocpp::i2c
