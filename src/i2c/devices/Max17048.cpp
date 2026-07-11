@@ -9,7 +9,7 @@
 
 #include "picocpp/i2c/devices/Max17048.hpp"
 #include "picocpp/bit.hpp"
-#include "picocpp/i2c/controller.hpp"
+#include "picocpp/i2c/Controller.hpp"
 
 #include <cstddef>
 #include <cstdint>

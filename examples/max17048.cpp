@@ -14,8 +14,8 @@
 #include <pico/stdlib.h>
 
 #include "picocpp/Gpio.hpp"
-#include "picocpp/i2c/controller.hpp"
-#include "picocpp/i2c/devices/max17048.hpp"
+#include "picocpp/i2c/Controller.hpp"
+#include "picocpp/i2c/devices/Max17048.hpp"
 
 constexpr auto TIME_ON = 100;
 constexpr auto TIME_OFF_SHORT = 250;

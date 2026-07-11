@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "picocpp/i2c/controller.hpp"
+#include "picocpp/i2c/Controller.hpp"
 
 #include <pico/error.h>
 

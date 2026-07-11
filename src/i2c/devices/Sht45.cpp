@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/i2c/devices/sht45.hpp"
+#include "picocpp/i2c/devices/Sht45.hpp"
 #include "picocpp/bit.hpp"
 #include "picocpp/crc.hpp"
 
