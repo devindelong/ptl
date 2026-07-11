@@ -45,7 +45,7 @@ int main()
    stdio_init_all();
    init_pins();
 
-   temp_i2c.init(picocpp::i2c::baud_rate::fast);
+   temp_i2c.init(picocpp::i2c::BaudRate::fast);
    picocpp::i2c::sht45 sht45{temp_i2c};
 
    while (true)

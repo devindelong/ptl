@@ -39,7 +39,7 @@ void init_pins()
    I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
    I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
 
-   i2c_bus.init(picocpp::i2c::baud_rate::fast);
+   i2c_bus.init(picocpp::i2c::BaudRate::fast);
 }
 
 int main()
@@ -47,9 +47,9 @@ int main()
    stdio_init_all();
    init_pins();
 
-   // temp_i2c.init(picocpp::i2c::baud_rate::fast);
+   // temp_i2c.init(picocpp::i2c::BaudRate::fast);
 
-   auto battery_monitor = picocpp::i2c::max17048{i2c_bus};
+   auto battery_monitor = picocpp::i2c::Max17048{i2c_bus};
 
    while (true)
    {
@@ -96,6 +96,11 @@ int main()
       else
       {
          printf("Could not read alerts");
+      }
+
+      if (auto valerts = battery_monitor.read_voltage_alerts())
+      {
+         printf("VoltageAlerts: min = %i, max = %i \n", valerts->min, valerts->max);
       }
    }
 }

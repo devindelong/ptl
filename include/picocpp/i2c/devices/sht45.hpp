@@ -24,43 +24,45 @@ namespace picocpp::i2c
  */
 class sht45
 {
-
- public:
    // Receive buffer size, 6 bytes.
    static constexpr auto message_size_bytes = 6;
+
+ public:
+   // The i2c address of the device.
+   static constexpr auto address = std::uint8_t{0x44};
 
    /**
     * @brief Error codes.
     */
-   enum class error
+   enum class Error
    {
       crc_check_failed,  /**< The CRC check failed */
       i2c_message_failed /**< There was a problem with I2C communication */
    };
 
    /**
-    * @brief The measurement modes for the sensor.
+    * @brief The Measurement modes for the sensor.
     */
-   enum class measurement_mode : std::uint8_t
+   enum class MeasurementMode : std::uint8_t
    {
       high_precision_noheat = 0xFD,             /**< Measurement time ~6.9-8.3 ms, no heater */
       medium_precision_noheat = 0xF6,           /**< Measurement time ~3.7-4.5 ms, no heater */
       low_precision_noheat = 0xE0,              /**< Measurement time ~1.3-1.6 ms, no heater */
-      high_precision_heater_200mw_1s = 0x39,    /**< 200mW heater for 1s before measurement */
+      high_precision_heater_200mw_1s = 0x39,    /**< 200mW heater for 1s before Measurement */
       high_precision_heater_200mw_100ms = 0x32, /**< 200mW heater for 100ms before
-                                                  measurement */
-      high_precision_heater_110mw_1s = 0x2F,    /**< 110mW heater for 1s before measurement */
+                                                  Measurement */
+      high_precision_heater_110mw_1s = 0x2F,    /**< 110mW heater for 1s before Measurement */
       high_precision_heater_110mw_100ms = 0x24, /**< 110mW heater for 100ms before
-                                                  measurement */
-      high_precision_heater_20mw_1s = 0x1E,     /**< 20mW heater for 1s before measurement */
+                                                  Measurement */
+      high_precision_heater_20mw_1s = 0x1E,     /**< 20mW heater for 1s before Measurement */
       high_precision_heater_20mw_100ms = 0x15   /**< 20mW heater for 100ms before
-                                                  measurement */
+                                                  Measurement */
    };
 
    /**
     * @brief Measurement from the sensor.
     */
-   struct measurement
+   struct Measurement
    {
       float temperature{0.0f};
       float relative_humidity{0.0f};
@@ -69,36 +71,36 @@ class sht45
    /**
     * @brief Constructor,
     * @param i2c The I2C device to communicate over.
-    * @note The default measurement mode is mode::HIGH_PRECISION_NOHEAT.
+    * @note The default Measurement mode is mode::HIGH_PRECISION_NOHEAT.
     */
-   explicit sht45(controller i2c)
-       : i2c_controller_{std::move(i2c)}, mode_{measurement_mode::high_precision_noheat}
+   explicit sht45(Controller i2c)
+       : i2c_controller_{std::move(i2c)}, mode_{MeasurementMode::high_precision_noheat}
    {
    }
 
    /**
     * @brief Constructor,
     * @param i2c The I2C device to communicate over.
-    * @param mode The sensor's measurement mode.
+    * @param mode The sensor's Measurement mode.
     */
-   explicit sht45(controller i2c, measurement_mode mode)
+   explicit sht45(Controller i2c, MeasurementMode mode)
        : i2c_controller_{std::move(i2c)}, mode_{mode}
    {
    }
 
    /**
-    * @brief Sets the measurement mode for the SHT45 sensor.
-    * @param mode The sensor's measurement mode.
+    * @brief Sets the Measurement mode for the SHT45 sensor.
+    * @param mode The sensor's Measurement mode.
     * @note This does not read or write over i2c.
     */
-   constexpr auto set_mode(measurement_mode mode) noexcept -> void { mode_ = mode; }
+   constexpr auto set_mode(MeasurementMode mode) noexcept -> void { mode_ = mode; }
 
    /**
-    * @brief Gets the current measurement mode for the SHT45 sensor.
-    * @param mode The sensor's measurement mode.
+    * @brief Gets the current Measurement mode for the SHT45 sensor.
+    * @param mode The sensor's Measurement mode.
     * @note This does not read or write over i2c.
     */
-   [[nodiscard]] constexpr auto get_mode() const noexcept -> measurement_mode { return mode_; }
+   [[nodiscard]] constexpr auto get_mode() const noexcept -> MeasurementMode { return mode_; }
 
    /**
     * @brief Tells the to begin measuring the temperature.
@@ -115,7 +117,7 @@ class sht45
    auto reset() noexcept -> bool;
 
    /**
-    * @brief Sets the measurement mode for the SHT45 sensor.
+    * @brief Sets the Measurement mode for the SHT45 sensor.
     *
     * @return An expected type that either contains a tuple of the temperature and relative
     * humidity values or an error code. The first element of the tuple is the temperature;
@@ -123,7 +125,7 @@ class sht45
     *
     * @note This performs an i2c read operation.
     */
-   [[nodiscard]] auto read() noexcept -> std::expected<measurement, error>;
+   [[nodiscard]] auto read() noexcept -> std::expected<Measurement, Error>;
 
  private:
    /**
@@ -139,13 +141,6 @@ class sht45
    [[nodiscard]] static constexpr auto calc_rh(std::uint16_t value) noexcept -> float;
 
    /**
-    * @brief Converts a byte array to a uint16_t integer.
-    * @return The 16-bit integral value of a 2-byte array.
-    */
-   [[nodiscard]] static constexpr auto to_uint16(std::span<const std::byte> buffer) noexcept
-      -> std::uint16_t;
-
-   /**
     * @brief Parses the byte buffer sent from the sensor.
     *
     * @return An expected type that either contains a tuple of the temperature and relative
@@ -153,7 +148,7 @@ class sht45
     * the second is the relative humidtiy.
     */
    [[nodiscard]] static constexpr auto parse(std::span<const std::byte> buffer) noexcept
-      -> std::expected<measurement, error>;
+      -> std::expected<Measurement, Error>;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -163,7 +158,7 @@ class sht45
     *
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
-   auto i2c_write(std::byte command) noexcept -> controller::expected_type<void>;
+   auto i2c_write(std::byte command) noexcept -> Controller::Expected<void>;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -174,14 +169,14 @@ class sht45
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
    auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-      -> controller::expected_type<void>;
+      -> Controller::Expected<void>;
 
  private:
    // Reference to the i2c instance.
-   controller i2c_controller_;
+   Controller i2c_controller_;
 
    // Measurment mode.
-   measurement_mode mode_;
+   MeasurementMode mode_;
 };
 
 } // namespace picocpp::i2c

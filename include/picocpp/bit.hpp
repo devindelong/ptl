@@ -9,10 +9,12 @@
 
 #pragma once
 
+#include <climits>
 #include <pico/error.h>
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <span>
 #include <type_traits>
@@ -27,43 +29,70 @@ template <std::size_t N>
 using byte_array = std::array<std::byte, N>;
 
 /**
- * @brief Gets an integral value with one bit set that is shifted by index.
- *
- * @param index The index of the bit (or equivalently the left shift ammount).
- *
- * @return An integral with a signle bit set.
- */
-template <std::integral T = std::size_t>
-[[nodiscard]] constexpr auto bitval(std::integral auto index) noexcept -> T
-{
-   return static_cast<T>(1) << index;
-}
-
-/**
- * @brief Gets the bit value of an integer at a specific index offset.
- *
- * @param value The integer to get the bit value from.
- * @param index The index of the bit to query.
- *
- * @return The bit value of an integer at a specific index offset.
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto bitval(T value, std::integral auto index) noexcept -> T
-{
-   return bitval(index) & value;
-}
-
-/**
- * @brief A variadic form of bitval() to set multiple bits in one call.
+ * @brief
  *
  * @param indices All indices of the bits to set to 1.
  *
  * @return An integral value with all selected bits set to 1.
  */
-template <std::unsigned_integral T = std::size_t>
-[[nodiscard]] constexpr auto select_bits(std::integral auto... indices) noexcept -> T
+template <std::integral T>
+[[nodiscard]] constexpr auto bit_mask(std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
 {
-   return (bitval<T>(indices) | ...);
+   return (... | (static_cast<T>(1) << indices));
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto bits_at(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return bit_mask<T>(value, indices...) & value;
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto byte_mask(std::integral auto... indices) noexcept -> T
+   requires((sizeof...(indices) > 0))
+{
+   assert((... && (indices < sizeof(T))));
+
+   auto bytes = byte_array<sizeof(T)>{};
+   ((bytes[indices] = std::byte{0xFF}), ...);
+   return std::bit_cast<T>(bytes);
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto bytes_at(T value, std::integral auto... indices) noexcept
+   -> byte_array<sizeof...(indices)>
+   requires((sizeof...(indices) > 0))
+{
+   assert((... && (indices < sizeof(T))));
+
+   const auto bytes = std::bit_cast<byte_array<sizeof(T)>>(value);
+   return {bytes[indices]...};
 }
 
 /**

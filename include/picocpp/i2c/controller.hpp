@@ -11,6 +11,7 @@
 
 #include <hardware/i2c.h>
 
+#include "picocpp/bit.hpp"
 #include "picocpp/chrono.hpp"
 
 #include <chrono>
@@ -23,7 +24,7 @@
 namespace picocpp::i2c
 {
 
-enum class baud_rate : std::uint32_t
+enum class BaudRate : std::uint32_t
 {
    standard = 100'000,
    fast = 400'000,
@@ -33,7 +34,7 @@ enum class baud_rate : std::uint32_t
 /**
  * @brief
  */
-enum class transfer_error
+enum class TransferError
 {
    device_not_found,
    timed_out,
@@ -41,20 +42,17 @@ enum class transfer_error
    unknown
 };
 
-class controller
+class Controller
 {
  public:
-   template <std::size_t N>
-   using byte_array = std::array<std::byte, N>;
-
    template <typename T>
-   using expected_type = std::expected<T, transfer_error>;
+   using Expected = std::expected<T, TransferError>;
 
    /**
     * @brief Construct from an i2c number.
     * @param i2c_num The i2c number.
     */
-   explicit constexpr controller(std::size_t i2c_num) : i2c_instance_{instance_from(i2c_num)} {};
+   explicit constexpr Controller(std::size_t i2c_num) : i2c_instance_{instance_from(i2c_num)} {};
 
    /**
     * @brief Get the i2c number.
@@ -76,12 +74,9 @@ class controller
 
    /**
     * @brief Initialize he i2c device with a specific baud rate.
-    * @param baud_rate The baud rate.
+    * @param BaudRate The baud rate.
     */
-   auto init(baud_rate speed) noexcept
-   {
-      return i2c_init(i2c_instance_, std::to_underlying(speed));
-   }
+   auto init(BaudRate speed) noexcept { return i2c_init(i2c_instance_, std::to_underlying(speed)); }
 
    /**
     * @brief Disables the i2c hardware device.
@@ -90,9 +85,9 @@ class controller
 
    /**
     * @brief Sets the baud rate as close as possible to the desired baud rate.
-    * @param baud_rate The desired baud rate.
+    * @param BaudRate The desired baud rate.
     */
-   auto set_baud_rate(baud_rate speed) noexcept
+   auto set_BaudRate(BaudRate speed) noexcept
    {
       return i2c_set_baudrate(i2c_instance_, std::to_underlying(speed));
    }
@@ -111,7 +106,7 @@ class controller
     */
    auto write_blocking(
       std::uint8_t address, std::span<const std::byte> source, bool nostop = false) noexcept
-      -> expected_type<void>
+      -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
       auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, source.size(), nostop);
@@ -129,7 +124,7 @@ class controller
     * @return An expeceted on success, otherwise an unexpected.
     */
    auto read_blocking(std::uint8_t address, std::span<std::byte> dest, bool nostop = false) noexcept
-      -> expected_type<void>
+      -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
       auto status = i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), nostop);
@@ -149,11 +144,11 @@ class controller
     */
    template <std::size_t NumBytes>
    auto read_blocking(std::uint8_t address, bool nostop = false) noexcept
-      -> expected_type<byte_array<NumBytes>>
+      -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
       return read_blocking(address, dest, nostop)
-         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
+         .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 
    // Blocking timed deadline functions ------------------------------------------------------------
@@ -173,7 +168,7 @@ class controller
       std::uint8_t address,
       std::span<const std::byte> source,
       chrono::chrono_time_point auto time_point,
-      bool nostop = false) -> expected_type<void>
+      bool nostop = false) -> Expected<void>
    {
       auto source_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
 
@@ -200,7 +195,7 @@ class controller
       std::uint8_t address,
       std::span<std::byte> dest,
       chrono::chrono_time_point auto time_point,
-      bool nostop = false) -> expected_type<void>
+      bool nostop = false) -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
 
@@ -227,11 +222,11 @@ class controller
    template <std::size_t NumBytes>
    auto read_blocking_until(
       std::uint8_t address, chrono::chrono_time_point auto time_point, bool nostop = false)
-      -> expected_type<byte_array<NumBytes>>
+      -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
       return read_blocking_until(address, to_microseconds(time_point), dest, nostop)
-         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
+         .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 
    // Blocking timeout functions -------------------------------------------------------------------
@@ -251,7 +246,7 @@ class controller
       std::uint8_t address,
       std::span<const std::byte> source,
       chrono::chrono_duration auto timeout,
-      bool nostop = false) noexcept -> expected_type<void>
+      bool nostop = false) noexcept -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
       auto status = i2c_write_timeout_us(
@@ -274,7 +269,7 @@ class controller
       std::uint8_t address,
       std::span<std::byte> dest,
       chrono::chrono_duration auto timeout,
-      bool nostop = false) noexcept -> expected_type<void>
+      bool nostop = false) noexcept -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
       auto status = i2c_read_timeout_us(
@@ -297,11 +292,11 @@ class controller
    template <std::size_t NumBytes>
    auto read_blocking_for(
       std::uint8_t address, chrono::chrono_duration auto timeout, bool nostop = false)
-      -> expected_type<byte_array<NumBytes>>
+      -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
       return read_blocking_for(address, to_microseconds(timeout), dest, nostop)
-         .and_then([&dest]() { return expected_type<byte_array<NumBytes>>{dest}; });
+         .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 
  private:
@@ -326,16 +321,16 @@ class controller
    /**
     * @brief Converts the pico-sdk error to a library-local erorr type.
     */
-   static constexpr auto convert_sdk_error(pico_error_codes sdk_error) noexcept -> transfer_error
+   static constexpr auto convert_sdk_error(pico_error_codes sdk_error) noexcept -> TransferError
    {
       switch (sdk_error)
       {
       case PICO_ERROR_GENERIC:
-         return transfer_error::device_not_found;
+         return TransferError::device_not_found;
       case PICO_ERROR_TIMEOUT:
-         return transfer_error::timed_out;
+         return TransferError::timed_out;
       default:
-         return transfer_error::unknown;
+         return TransferError::unknown;
       }
    }
 
@@ -345,7 +340,7 @@ class controller
     * @return For an error code, std::unexpected, otherwise std::expected.
     */
    [[nodiscard]] static constexpr auto
-   to_unexpected(int status, std::size_t num_bytes_read_or_written) noexcept -> expected_type<void>
+   to_unexpected(int status, std::size_t num_bytes_read_or_written) noexcept -> Expected<void>
    {
       // Return the usual pico-sdk error code.
       if (status < 0)
@@ -356,7 +351,7 @@ class controller
       // Return an incomplete transfer error code instead of the number of bytes written.
       if (status < num_bytes_read_or_written)
       {
-         return std::unexpected{transfer_error::incomplete_transfer};
+         return std::unexpected{TransferError::incomplete_transfer};
       }
 
       return {};
@@ -382,7 +377,7 @@ class controller
    i2c_inst_t* i2c_instance_;
 };
 
-inline constinit auto controller_0 = controller{0};
-inline constinit auto controller_1 = controller{1};
+inline constinit auto controller_0 = Controller{0};
+inline constinit auto controller_1 = Controller{1};
 
 } // namespace picocpp::i2c

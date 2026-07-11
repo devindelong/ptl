@@ -22,12 +22,12 @@ namespace picocpp::i2c
 /**
  * @brief A class for interfacing with a MAX17048 battery monitor IC over i2c.
  */
-class max17048
+class Max17048
 {
    /**
     * @brief Alias for the register type.
     */
-   using register_value_type = std::uint16_t;
+   using RegisterValue = std::uint16_t;
 
  public:
    /**
@@ -41,10 +41,25 @@ class max17048
     * Decoded from the MAX17048 SOC register: bits [15:8] are the integer
     * percent, bits [7:0] are the fractional 1/256 percent.
     */
-   struct state_of_charge
+   struct ChargeState
    {
       std::uint8_t integer_percent;    ///< Integer percent charge (0-100)
       std::uint8_t fractional_percent; ///< Fractional percent charge (1/256 units)
+   };
+
+   /**
+    * @brief Voltage alert levels
+    *
+    * This register is divided into two thresholds: Voltage alert maximum (VALRT.MAX) and minimum
+    * (VALRT. MIN). Both registers have 1 LSb = 20mV. The IC alerts while VCELL > VALRT.MAX or VCELL
+    * < VALRT.MIN.
+    *
+    * The default voltage alert levels are MIN = 0mV, MAX = 5100mV
+    */
+   struct VoltageAlerts
+   {
+      std::uint16_t min; ///< Min voltage alert level in mV
+      std::uint16_t max; ///< Max voltage alert level in mV
    };
 
    /**
@@ -61,7 +76,7 @@ class max17048
     * | Undervoltage    | VALRT.MIN         | STATUS.VL     |
     *
     **/
-   struct alert_flags
+   struct AlertFlags
    {
       bool reset_indicator; ///< RI - device experienced a power-on reset
       bool voltage_high;    ///< VH - VCELL exceeded VALRT.MAX
@@ -78,23 +93,23 @@ class max17048
        *
        * @param raw STATUS register value in little endian format.
        *
-       * @return A new alert_flags struct.
+       * @return A new AlertFlags struct.
        */
-      [[nodiscard]] static auto from_int(register_value_type raw) noexcept -> alert_flags;
+      [[nodiscard]] static auto from_int(RegisterValue raw) noexcept -> AlertFlags;
    };
 
    /**
     * @brief A type that holds a value on success or an i2c transaction error on failure.
     */
    template <typename T>
-   using expected_type = controller::expected_type<T>;
+   using Expected = Controller::Expected<T>;
 
    /**
-    * @brief Constructs with an i2c device controller object.
+    * @brief Constructs with an i2c device Controller object.
     *
     * @param i2c The I2C device to communicate over.
     */
-   explicit max17048(controller i2c) : i2c_controller_{std::move(i2c)} {}
+   explicit Max17048(Controller i2c) : i2c_controller_{std::move(i2c)} {}
 
    /**
     * @brief Reads the IC production version (typically 0x0011 or 0x0012).
@@ -103,24 +118,24 @@ class max17048
     *
     * @return The IC version on success, otherwise an error describing why the read failed.
     */
-   [[nodiscard]] auto read_version() noexcept -> expected_type<register_value_type>;
+   [[nodiscard]] auto read_version() noexcept -> Expected<RegisterValue>;
 
    /**
     * @brief Reads the cell voltage in millivolts.
     *
     * @return The cell voltage on success, otherwise an error describing why the read failed.
     */
-   [[nodiscard]] auto read_voltage() noexcept -> expected_type<std::uint32_t>;
+   [[nodiscard]] auto read_voltage() noexcept -> Expected<std::uint32_t>;
 
    /**
     * @brief Reads the cell charge as a percentage.
     *
-    * This reads the charge percentage as two separate components in the state_of_charge struct: a
+    * This reads the charge percentage as two separate components in the ChargeState struct: a
     * whole number percentage from 0-100 and a fractional percentage that is in units of 1/256.
     *
     * @return The cell charge on success, otherwise an error describing why the read failed.
     */
-   [[nodiscard]] auto read_charge() noexcept -> expected_type<state_of_charge>;
+   [[nodiscard]] auto read_charge() noexcept -> Expected<ChargeState>;
 
    /**
     * @brief Reads the cell charge as a percentage.
@@ -130,14 +145,14 @@ class max17048
     *
     * @return The cell charge on success, otherwise an error describing why the read failed.
     */
-   [[nodiscard]] auto read_precise_charge() noexcept -> expected_type<float>;
+   [[nodiscard]] auto read_precise_charge() noexcept -> Expected<float>;
 
    /**
     * @brief Reads the STATUS register and decodes its alert flags.
     *
     * @return The alert flags on success, otherwise an error describing why the read failed.
     */
-   [[nodiscard]] auto read_alerts() noexcept -> expected_type<alert_flags>;
+   [[nodiscard]] auto read_alerts() noexcept -> Expected<AlertFlags>;
 
    /**
     * @brief Clears all alert flags and the reset indicator in the STATUS register.
@@ -146,7 +161,7 @@ class max17048
     *
     * @return An empty std::expected on success, otherwise an error describing why the write failed.
     */
-   auto clear_alerts() noexcept -> expected_type<void>;
+   auto clear_alerts() noexcept -> Expected<void>;
 
    /**
     * @brief Sends a quick-start command to the device.
@@ -156,14 +171,17 @@ class max17048
     *
     * @return An empty std::expected on success, otherwise an error describing why the write failed.
     */
-   auto quick_start() noexcept -> expected_type<void>;
+   auto quick_start() noexcept -> Expected<void>;
 
    /**
     * @brief Sends a power-on-reset command. The device reloads all OTP registers.
     *
     * @return An empty std::expected on success, otherwise an error describing why the write failed.
     */
-   auto reset() noexcept -> expected_type<void>;
+   auto reset() noexcept -> Expected<void>;
+
+   auto write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>;
+   [[nodiscard]] auto read_voltage_alerts() noexcept -> Expected<VoltageAlerts>;
 
  private:
    /**
@@ -175,8 +193,7 @@ class max17048
     *
     * @return An empty std::expected on success, otherwise an error describing why the write failed.
     */
-   auto i2c_write_(std::span<const std::byte> data, bool nostop = false) noexcept
-      -> expected_type<void>;
+   auto i2c_write_(std::span<const std::byte> data, bool nostop = false) noexcept -> Expected<void>;
 
    /**
     * @brief Reads a register value from the device.
@@ -185,7 +202,7 @@ class max17048
     *
     * @return The register value on success, otherwise an error describing why the read failed.
     */
-   auto i2c_read_() noexcept -> expected_type<register_value_type>;
+   [[nodiscard]] auto i2c_read_() noexcept -> Expected<RegisterValue>;
 
    /**
     * @brief Reads a register value.
@@ -194,7 +211,7 @@ class max17048
     *
     * @return The register value on success, otherwise an error describing why the read failed.
     */
-   auto read_register_(std::byte reg) noexcept -> expected_type<register_value_type>;
+   [[nodiscard]] auto read_register_(std::byte reg) noexcept -> Expected<RegisterValue>;
 
    /**
     * @brief Writes a register value.
@@ -204,11 +221,11 @@ class max17048
     *
     * @return An empty std::expected on success, otherwise an error describing why the write failed.
     */
-   [[nodiscard]] auto write_register_(std::byte reg, register_value_type value) noexcept
-      -> expected_type<void>;
+   [[nodiscard]] auto write_register_(std::byte reg, RegisterValue value) noexcept
+      -> Expected<void>;
 
-   // The i2c controller.
-   controller i2c_controller_;
+   // The i2c Controller.
+   Controller i2c_controller_;
 };
 
 } // namespace picocpp::i2c

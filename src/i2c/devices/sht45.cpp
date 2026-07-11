@@ -8,12 +8,11 @@
  */
 
 #include "picocpp/i2c/devices/sht45.hpp"
+#include "picocpp/bit.hpp"
 #include "picocpp/crc.hpp"
 
 namespace picocpp::i2c
 {
-// The i2c address of the device.
-static constexpr auto i2c_address = std::uint8_t{0x44};
 
 // Command codes from the datasheet.
 static constexpr auto cmd_read_serial = std::byte{0x89};
@@ -31,14 +30,14 @@ auto sht45::reset() noexcept -> bool
    return expected_result.has_value();
 }
 
-auto sht45::read() noexcept -> std::expected<measurement, error>
+auto sht45::read() noexcept -> std::expected<Measurement, Error>
 {
    auto buffer = std::array<std::byte, message_size_bytes>{};
    auto expected_result = i2c_read(buffer);
 
    if (not expected_result.has_value())
    {
-      return std::unexpected{error::i2c_message_failed};
+      return std::unexpected{Error::i2c_message_failed};
    }
 
    return parse(buffer);
@@ -58,14 +57,8 @@ constexpr auto sht45::calc_rh(std::uint16_t value) noexcept -> float
           6.0f;
 }
 
-constexpr auto sht45::to_uint16(std::span<const std::byte> buffer) noexcept -> std::uint16_t
-{
-   return (std::to_integer<std::uint16_t>(buffer[0]) << 8) |
-          std::to_integer<std::uint16_t>(buffer[1]);
-}
-
 constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
-   -> std::expected<measurement, error>
+   -> std::expected<Measurement, Error>
 {
    // Temperature data in bytes.
    auto temp_data = buffer.subspan<0, 2>();
@@ -76,27 +69,27 @@ constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
 
    if (crc8_validate(temp_data, temp_crc) && crc8_validate(rh_data, rh_crc))
    {
-      return measurement{
-         .temperature = calc_temp(to_uint16(temp_data)),
-         .relative_humidity = calc_rh(to_uint16(rh_data))};
+      return Measurement{
+         .temperature = calc_temp(from_bytes_big<std::uint16_t>(temp_data)),
+         .relative_humidity = calc_rh(from_bytes_big<std::uint16_t>(rh_data))};
    }
    else
    {
-      return std::unexpected{error::crc_check_failed};
+      return std::unexpected{Error::crc_check_failed};
    }
 }
 
-auto sht45::i2c_write(std::byte command) noexcept -> controller::expected_type<void>
+auto sht45::i2c_write(std::byte command) noexcept -> Controller::Expected<void>
 {
    using namespace std::chrono_literals;
-   return i2c_controller_.write_blocking_for(i2c_address, {std::addressof(command), 1}, 10ms);
+   return i2c_controller_.write_blocking_for(address, {std::addressof(command), 1}, 10ms);
 }
 
 auto sht45::i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-   -> controller::expected_type<void>
+   -> Controller::Expected<void>
 {
    using namespace std::chrono_literals;
-   return i2c_controller_.read_blocking_for(i2c_address, buffer, 10ms);
+   return i2c_controller_.read_blocking_for(address, buffer, 10ms);
 }
 
 } // namespace picocpp::i2c
