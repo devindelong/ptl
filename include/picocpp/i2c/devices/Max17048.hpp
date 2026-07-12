@@ -92,10 +92,51 @@ class Max17048
        * converted to litle endian format.
        *
        * @param raw STATUS register value in little endian format.
-       *
        * @return A new AlertFlags struct.
        */
       [[nodiscard]] static auto from_int(RegisterValue raw) noexcept -> AlertFlags;
+   };
+
+   /**
+    * @brief This register is ridiculous with a bunch of unrelated junk piled in.
+    */
+   struct VoltageResetID
+   {
+      std::uint16_t voltage_level;    ///< Reset voltage in mV.
+      std::uint8_t id;                ///< Unique ID for the specific IC.
+      bool disable_analog_comparator; ///< Set to disable the analog comparator.
+
+      /**
+       * @brief
+       *
+       * @param
+       * @param
+       *
+       * @return
+       */
+      [[nodiscard]] static auto from_int(RegisterValue raw) noexcept -> VoltageResetID;
+
+      /**
+       * @brief
+       *
+       * @param
+       * @param
+       *
+       * @return
+       */
+      [[nodiscard]] static auto to_int(VoltageResetID const& vreset) noexcept -> RegisterValue;
+
+    private:
+      /**
+       * @brief
+       *
+       * @param
+       * @param
+       *
+       * @return
+       */
+      [[nodiscard]] static auto clamp_voltage(std::uint16_t input_voltage_mv) noexcept
+         -> std::uint16_t;
    };
 
    /**
@@ -116,14 +157,14 @@ class Max17048
     *
     * Useful to confirm the device is present and responding.
     *
-    * @return The IC version on success, otherwise an error describing why the read failed.
+    * @return The IC version on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_version() noexcept -> Expected<RegisterValue>;
 
    /**
     * @brief Reads the cell voltage in millivolts.
     *
-    * @return The cell voltage on success, otherwise an error describing why the read failed.
+    * @return The cell voltage on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_voltage() noexcept -> Expected<std::uint32_t>;
 
@@ -133,7 +174,7 @@ class Max17048
     * This reads the charge percentage as two separate components in the ChargeState struct: a
     * whole number percentage from 0-100 and a fractional percentage that is in units of 1/256.
     *
-    * @return The cell charge on success, otherwise an error describing why the read failed.
+    * @return The cell charge on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_charge() noexcept -> Expected<ChargeState>;
 
@@ -143,14 +184,14 @@ class Max17048
     * This reads the two separate charge components from read_charge() and combines both into a
     * single floating point value.
     *
-    * @return The cell charge on success, otherwise an error describing why the read failed.
+    * @return The cell charge on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_precise_charge() noexcept -> Expected<float>;
 
    /**
     * @brief Reads the STATUS register and decodes its alert flags.
     *
-    * @return The alert flags on success, otherwise an error describing why the read failed.
+    * @return The alert flags on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_alerts() noexcept -> Expected<AlertFlags>;
 
@@ -159,7 +200,7 @@ class Max17048
     *
     * Call this after processing alerts to de-assert the ALRT pin.
     *
-    * @return An empty std::expected on success, otherwise an error describing why the write failed.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto clear_alerts() noexcept -> Expected<void>;
 
@@ -169,19 +210,82 @@ class Max17048
     * This forces the IC to restart the fuel-gauge algorithm from an open-circuit voltage
     * measurement. Causes a brief SOC discontinuity. Use only when the cell is relaxed.
     *
-    * @return An empty std::expected on success, otherwise an error describing why the write failed.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto quick_start() noexcept -> Expected<void>;
 
    /**
     * @brief Sends a power-on-reset command. The device reloads all OTP registers.
     *
-    * @return An empty std::expected on success, otherwise an error describing why the write failed.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto reset() noexcept -> Expected<void>;
 
+   /**
+    * @brief Writes voltage alert levels to the device.
+    *
+    * @param voltage_alerts A struct containing the min and max voltage levels.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
+    */
    auto write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>;
+
+   /**
+    * @brief Reads voltage alert levels from device.
+    *
+    * @return The voltage alert levels on success, otherwise an error indicating why the read
+    * failed.
+    */
    [[nodiscard]] auto read_voltage_alerts() noexcept -> Expected<VoltageAlerts>;
+
+   /**
+    * @brief
+    *
+    * @param
+    * @param
+    *
+    * @return
+    */
+   [[nodiscard]] auto read_charge_rate() noexcept -> Expected<float>;
+
+   /**
+    * @brief
+    *
+    * @param
+    * @param
+    *
+    * @return
+    */
+   [[nodiscard]] auto read_id() noexcept -> Expected<std::uint8_t>;
+
+   /**
+    * @brief
+    *
+    * @param
+    * @param
+    *
+    * @return
+    */
+   [[nodiscard]] auto read_vreset_id() noexcept -> Expected<VoltageResetID>;
+
+   /**
+    * @brief
+    *
+    * @param
+    * @param
+    *
+    * @return
+    */
+   auto write_vreset_id(VoltageResetID const& vreset) noexcept -> Expected<void>;
+
+   /**
+    * @brief
+    *
+    * @param
+    * @param
+    *
+    * @return
+    */
+   auto write_vreset_threshold(std::uint16_t voltage_mv) noexcept -> Expected<void>;
 
  private:
    /**
@@ -190,8 +294,7 @@ class Max17048
     * @param data An array of data to write to the device.
     * @param nostop If true, signals that no stop bit should be sent and the next transaction should
     * begin with a restart. If false, signals that a stop bit should be sent followed by a start.
-    *
-    * @return An empty std::expected on success, otherwise an error describing why the write failed.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto i2c_write_(std::span<const std::byte> data, bool nostop = false) noexcept -> Expected<void>;
 
@@ -199,17 +302,15 @@ class Max17048
     * @brief Reads a register value from the device.
     *
     * This should directly follow a call to i2c_write().
-    *
-    * @return The register value on success, otherwise an error describing why the read failed.
+    * @return The register value on success, otherwise an error indicating why the read failed.
     */
-   [[nodiscard]] auto i2c_read_() noexcept -> Expected<RegisterValue>;
+   [[nodiscard]] auto i2c_read_() noexcept -> Expected<byte_array<2>>;
 
    /**
     * @brief Reads a register value.
     *
     * @param reg The register to read from.
-    *
-    * @return The register value on success, otherwise an error describing why the read failed.
+    * @return The register value on success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_register_(std::byte reg) noexcept -> Expected<RegisterValue>;
 
@@ -218,8 +319,7 @@ class Max17048
     *
     * @param reg The register to write to.
     * @param value The data to write to the register.
-    *
-    * @return An empty std::expected on success, otherwise an error describing why the write failed.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    [[nodiscard]] auto write_register_(std::byte reg, RegisterValue value) noexcept
       -> Expected<void>;

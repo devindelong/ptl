@@ -11,6 +11,7 @@
 #include "picocpp/bit.hpp"
 #include "picocpp/i2c/Controller.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -39,9 +40,9 @@ namespace
 // | 0xFE    | CMD       | —             | R/W | 0xFFFF  | Sends POR command                    |
 // ---------------------------------------------------------------------------------------------|
 
-// VCELL - ADC measurement of VCELL
+// VCELL - ADC measurement of vell voltage.
 constexpr auto vcell_register = std::byte{0x02};
-// SOC - Battery state of charge
+// SOC - Battery state of charge.
 constexpr auto soc_register = std::byte{0x04};
 // MODE - Initiates quick-start, reports hibernate mode, and enables sleep mode.
 constexpr auto mode_register = std::byte{0x06};
@@ -53,7 +54,7 @@ constexpr auto hibernate_register = std::byte{0x0A};
 constexpr auto config_register = std::byte{0x0C};
 // VALRT - Configures the VCELL range outside of which alerts are generated.
 constexpr auto voltage_alert_register = std::byte{0x14};
-// VRATE - Approximate charge or discharge rate of the battery.
+// CRATE - Approximate charge or discharge rate of the battery.
 constexpr auto charge_rate_register = std::byte{0x16};
 // VRESER/ID - Configures VCELL threshold below which the IC resets itself, ID is a one-time
 // factory-programmable identifier.
@@ -67,11 +68,11 @@ constexpr auto command_register = std::byte{0xFE};
 // MODE - Register bits
 // --------------------------------------------------------------------------
 
-// W - Enables sleep mode (the SLEEP bit in the CONFIG register engages sleep)
+// W - Enables sleep mode (the SLEEP bit in the CONFIG register engages sleep).
 constexpr auto mode_enable_sleep = std::uint16_t{0x2000};
-// R - Indicates when the IC is in hibernate mode
+// R - Indicates when the IC is in hibernate mode.
 constexpr auto mode_hibernate_status = std::uint16_t{0x1000};
-// W - This also clears the EnSleep bit
+// W - This also clears the EnSleep bit.
 constexpr auto mode_quick_start = std::uint16_t{0x4000};
 
 // --------------------------------------------------------------------------
@@ -105,6 +106,36 @@ auto Max17048::AlertFlags::from_int(RegisterValue raw) noexcept -> AlertFlags
       .voltage_reset = static_cast<bool>(bits_at(raw, 11)),
       .soc_low = static_cast<bool>(bits_at(raw, 12)),
       .soc_change = static_cast<bool>(bits_at(raw, 13))};
+}
+// --------------------------------------------------------------------------
+// Public Members (Max17048::VoltageResetID)
+// --------------------------------------------------------------------------
+
+auto Max17048::VoltageResetID::clamp_voltage(std::uint16_t input_voltage_mv) noexcept
+   -> std::uint16_t
+{
+   // Min and max values from the datasheet
+   static constexpr auto min_voltage_mv = std::uint16_t{2280};
+   static constexpr auto max_voltage_mv = std::uint16_t{3480};
+   return std::clamp(input_voltage_mv, min_voltage_mv, max_voltage_mv);
+}
+
+auto Max17048::VoltageResetID::from_int(RegisterValue raw) noexcept -> VoltageResetID
+{
+   auto bytes = to_bytes(raw);
+   auto vreset_dis = static_cast<std::uint16_t>(bytes[1]);
+   return {
+      .voltage_level = static_cast<std::uint16_t>(40u * (vreset_dis >> 1)),
+      .id = static_cast<std::uint8_t>(bytes[0]),
+      .disable_analog_comparator = static_cast<bool>(bits_at(vreset_dis, 0))};
+}
+
+auto Max17048::VoltageResetID::to_int(VoltageResetID const& vreset) noexcept -> RegisterValue
+{
+   auto volt = static_cast<std::uint8_t>((clamp_voltage(vreset.voltage_level) / 40u) << 1);
+   volt = set_bits_if(volt, vreset.disable_analog_comparator, 0);
+   auto bytes = byte_array<2>{static_cast<std::byte>(vreset.id), static_cast<std::byte>(volt)};
+   return from_bytes<RegisterValue>(bytes);
 }
 
 // --------------------------------------------------------------------------
@@ -174,9 +205,6 @@ auto Max17048::reset() noexcept -> Expected<void>
 
 auto Max17048::write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>
 {
-   // This register is divided into two thresholds: Voltage alert maximum (VALRT.MAX) and minimum
-   // (VALRT. MIN). Both registers have 1 LSb = 20mV. The IC alerts while VCELL > VALRT.MAX or VCELL
-   // < VALRT.MIN.
    auto bytes = byte_array<2>{
       static_cast<std::byte>(voltage_alerts.max / 20u),
       static_cast<std::byte>(voltage_alerts.min / 20u)};
@@ -196,6 +224,43 @@ auto Max17048::read_voltage_alerts() noexcept -> Expected<VoltageAlerts>
          });
 }
 
+[[nodiscard]] auto Max17048::read_charge_rate() noexcept -> Expected<float>
+{
+   return read_register_(charge_rate_register)
+      .transform([](auto raw) -> float { return static_cast<float>(raw) * 0.208f; });
+}
+
+auto Max17048::read_id() noexcept -> Expected<std::uint8_t>
+{
+   return read_register_(vreset_id_register)
+      .transform(
+         [](auto raw) -> std::uint8_t
+         {
+            auto bytes = to_bytes(raw);
+            return static_cast<std::uint8_t>(bytes[0]);
+         });
+}
+
+auto Max17048::read_vreset_id() noexcept -> Expected<VoltageResetID>
+{
+   return read_register_(vreset_id_register).transform(&Max17048::VoltageResetID::from_int);
+}
+
+auto Max17048::write_vreset_id(VoltageResetID const& vreset) noexcept -> Expected<void>
+{
+   return write_register_(vreset_id_register, Max17048::VoltageResetID::to_int(vreset));
+}
+
+auto Max17048::write_vreset_threshold(std::uint16_t voltage_mv) noexcept -> Expected<void>
+{
+   return read_vreset_id().and_then(
+      [&](VoltageResetID vreset) -> Expected<void>
+      {
+         vreset.voltage_level = voltage_mv;
+         return write_vreset_id(vreset);
+      });
+}
+
 // --------------------------------------------------------------------------
 // Private Members (Max17048)
 // --------------------------------------------------------------------------
@@ -205,14 +270,16 @@ auto Max17048::i2c_write_(std::span<const std::byte> data, bool nostop) noexcept
    return i2c_controller_.write_blocking(address, data, nostop);
 }
 
-auto Max17048::i2c_read_() noexcept -> Expected<RegisterValue>
+auto Max17048::i2c_read_() noexcept -> Expected<byte_array<2>>
 {
-   return i2c_controller_.read_blocking<2>(address).transform(from_bytes_big<RegisterValue>);
+   return i2c_controller_.read_blocking<2>(address);
 }
 
 auto Max17048::read_register_(std::byte reg) noexcept -> Expected<RegisterValue>
 {
-   return i2c_write_({std::addressof(reg), 1}, true).and_then([this]() { return i2c_read_(); });
+   return i2c_write_({std::addressof(reg), 1}, true)
+      .and_then([this]() { return i2c_read_(); })
+      .transform(from_bytes_big<RegisterValue>);
 }
 
 auto Max17048::write_register_(std::byte reg, RegisterValue value) noexcept -> Expected<void>

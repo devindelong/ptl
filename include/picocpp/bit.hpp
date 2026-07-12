@@ -66,6 +66,80 @@ template <std::integral T>
  * @return
  */
 template <std::integral T>
+[[nodiscard]] constexpr auto clear_bits(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return value & static_cast<T>(~bit_mask<T>(indices...));
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto set_bits(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return value | bit_mask<T>(indices...);
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]]
+constexpr auto set_bits_if(T value, bool condition, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return condition ? set_bits(value, indices...) : value;
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto shift_left(T value, std::integral auto count) noexcept -> T
+{
+   return static_cast<T>(value << count);
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
+[[nodiscard]] constexpr auto shift_right(T value, std::integral auto count) noexcept -> T
+{
+   return static_cast<T>(value >> count);
+}
+
+/**
+ * @brief
+ *
+ * @param
+ * @param
+ *
+ * @return
+ */
+template <std::integral T>
 [[nodiscard]] constexpr auto byte_mask(std::integral auto... indices) noexcept -> T
    requires((sizeof...(indices) > 0))
 {

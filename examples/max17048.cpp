@@ -38,8 +38,6 @@ void init_pins()
    // Temp i2c.
    I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
    I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
-
-   i2c_bus.init(picocpp::i2c::BaudRate::fast);
 }
 
 int main()
@@ -47,8 +45,7 @@ int main()
    stdio_init_all();
    init_pins();
 
-   // temp_i2c.init(picocpp::i2c::BaudRate::fast);
-
+   i2c_bus.init(picocpp::i2c::BaudRate::fast);
    auto battery_monitor = picocpp::i2c::Max17048{i2c_bus};
 
    while (true)
@@ -71,36 +68,39 @@ int main()
       }
       else
       {
-         printf("Could not query version");
+         printf("Could not communicate with device!");
       }
 
       if (auto charge = battery_monitor.read_precise_charge())
       {
          printf("Battery Percentage: %f\n", charge.value());
       }
-      else
-      {
-         printf("Could not query battery percentage");
-      }
 
-      if (auto expected_alerts = battery_monitor.read_alerts())
+      if (auto alerts = battery_monitor.read_alerts())
       {
-         const auto& alerts = expected_alerts.value();
-         printf("Alerts [reset_indicator]: %i\n", alerts.reset_indicator);
-         printf("Alerts [voltage_high]: %i\n", alerts.voltage_high);
-         printf("Alerts [voltage_low]: %i\n", alerts.voltage_low);
-         printf("Alerts [voltage_reset]: %i\n", alerts.voltage_reset);
-         printf("Alerts [soc_low]: %i\n", alerts.soc_low);
-         printf("Alerts [soc_change]: %i\n", alerts.soc_change);
-      }
-      else
-      {
-         printf("Could not read alerts");
+         printf("Alerts [reset_indicator]: %i\n", alerts->reset_indicator);
+         printf("Alerts [voltage_high]: %i\n", alerts->voltage_high);
+         printf("Alerts [voltage_low]: %i\n", alerts->voltage_low);
+         printf("Alerts [voltage_reset]: %i\n", alerts->voltage_reset);
+         printf("Alerts [soc_low]: %i\n", alerts->soc_low);
+         printf("Alerts [soc_change]: %i\n", alerts->soc_change);
       }
 
       if (auto valerts = battery_monitor.read_voltage_alerts())
       {
          printf("VoltageAlerts: min = %i, max = %i \n", valerts->min, valerts->max);
+      }
+
+      if (auto id = battery_monitor.read_id())
+      {
+         printf("ID: %i\n", id.value());
+      }
+
+      if (auto vreset = battery_monitor.read_vreset_id())
+      {
+         printf("VRESET[ID]: %i\n", vreset->id);
+         printf("VRESET: %i \n", vreset->voltage_level);
+         printf("VRESET[DIS]: %i \n", vreset->disable_analog_comparator);
       }
    }
 }
