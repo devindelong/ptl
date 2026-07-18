@@ -9,18 +9,18 @@
 
 #pragma once
 
-#include <climits>
-#include <pico/error.h>
-
-#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 #include <span>
 #include <type_traits>
 
 namespace picocpp
 {
+
+template <typename T>
+concept integral_or_enum = std::integral<T> or std::is_enum_v<T>;
 
 /**
  * @brief Alias for a std::array of std::byte with size N.
@@ -29,236 +29,23 @@ template <std::size_t N>
 using byte_array = std::array<std::byte, N>;
 
 /**
- * @brief
- *
- * @param indices All indices of the bits to set to 1.
- *
- * @return An integral value with all selected bits set to 1.
+ * @brief Cast a signed integral to an unsigned integral of the same width.
  */
-template <std::integral T>
-[[nodiscard]] constexpr auto bit_mask(std::integral auto... indices) noexcept -> T
-   requires(sizeof...(indices) > 0)
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto to_unsigned(T val) noexcept
+   requires(not std::same_as<T, bool>)
 {
-   return (... | (static_cast<T>(1) << indices));
+   return static_cast<std::make_unsigned_t<T>>(val);
 }
 
 /**
- * @brief
- *
- * @param
- * @param
- *
- * @return
+ * @brief Cast an unsigned integral to a signed integral of the same width.
  */
-template <std::integral T>
-[[nodiscard]] constexpr auto bits_at(T value, std::integral auto... indices) noexcept -> T
-   requires(sizeof...(indices) > 0)
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto to_signed(T val) noexcept
+   requires(not std::same_as<T, bool>)
 {
-   return bit_mask<T>(value, indices...) & value;
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto clear_bits(T value, std::integral auto... indices) noexcept -> T
-   requires(sizeof...(indices) > 0)
-{
-   return value & static_cast<T>(~bit_mask<T>(indices...));
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto set_bits(T value, std::integral auto... indices) noexcept -> T
-   requires(sizeof...(indices) > 0)
-{
-   return value | bit_mask<T>(indices...);
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]]
-constexpr auto set_bits_if(T value, bool condition, std::integral auto... indices) noexcept -> T
-   requires(sizeof...(indices) > 0)
-{
-   return condition ? set_bits(value, indices...) : value;
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto shift_left(T value, std::integral auto count) noexcept -> T
-{
-   return static_cast<T>(value << count);
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto shift_right(T value, std::integral auto count) noexcept -> T
-{
-   return static_cast<T>(value >> count);
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto byte_mask(std::integral auto... indices) noexcept -> T
-   requires((sizeof...(indices) > 0))
-{
-   assert((... && (indices < sizeof(T))));
-
-   auto bytes = byte_array<sizeof(T)>{};
-   ((bytes[indices] = std::byte{0xFF}), ...);
-   return std::bit_cast<T>(bytes);
-}
-
-/**
- * @brief
- *
- * @param
- * @param
- *
- * @return
- */
-template <std::integral T>
-[[nodiscard]] constexpr auto bytes_at(T value, std::integral auto... indices) noexcept
-   -> byte_array<sizeof...(indices)>
-   requires((sizeof...(indices) > 0))
-{
-   assert((... && (indices < sizeof(T))));
-
-   const auto bytes = std::bit_cast<byte_array<sizeof(T)>>(value);
-   return {bytes[indices]...};
-}
-
-/**
- * @brief Converts an array of bytes with a given endian format to an object of type T with native
- * endian format.
- *
- * If the endian format of the bytes is not the same as the native system format, then the bytes in
- * the array will be reversed before constructing the object of type T.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam Endian The endian format of the byte array
- * @tparam T The type to construct.
- *
- * @param bytes A byte array to convert to an object of type T.
- *
- * @return The endian-converted object representation of the byte array.
- */
-template <std::endian Endian, typename T>
-[[nodiscard]] constexpr auto from_bytes_as(std::span<const std::byte, sizeof(T)> bytes) noexcept
-   -> T
-   requires std::is_trivially_copyable_v<T>
-{
-   [[indeterminate]] byte_array<sizeof(T)> arr;
-   if constexpr (std::endian::native != Endian)
-   {
-      std::ranges::reverse_copy(bytes, arr.begin());
-   }
-   else
-   {
-      std::ranges::copy(bytes, arr.begin());
-   }
-   return std::bit_cast<T>(arr);
-}
-
-/**
- * @brief Converts an object with a given endian format to an array of bytes in native endian
- * format.
- *
- * If the endian format of the object is not the same as the native system format, then the bytes
- * in the returned array will be reversed.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam Endian The endian format of the object.
- * @tparam T The type to convert to a byte array.
- *
- * @param value An object of type T to convert to a byte array.
- *
- * @return The endian-converted byte array representation of the object.
- */
-template <std::endian Endian, typename T>
-[[nodiscard]] constexpr auto to_bytes_as(T const& value) noexcept -> byte_array<sizeof(T)>
-   requires std::is_trivially_copyable_v<T>
-{
-   auto arr = std::bit_cast<byte_array<sizeof(T)>>(value);
-   if constexpr (std::endian::native != Endian)
-   {
-      std::ranges::reverse(arr);
-   }
-   return arr;
-}
-
-/**
- * @brief Converts an object with a given endian format to an array of bytes in native endian
- * format.
- *
- * If the endian format of the object is not the same as the native system format, then the bytes
- * in the returned array will be reversed. This overload writes to an out param instead of returning
- * an array of bytes. This is useful if one needs to construct a byte buffer from multiple objects.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam Endian The endian format of the object.
- * @tparam T The type to convert to a byte array.
- *
- * @param value An object of type T to convert to a byte array.
- * @param out The endian-converted byte array representation of the object.
- */
-template <std::endian Endian, typename T>
-constexpr auto to_bytes_as(T const& value, std::span<std::byte, sizeof(T)> out) noexcept -> void
-   requires std::is_trivially_copyable_v<T>
-{
-   auto arr = std::bit_cast<byte_array<sizeof(T)>>(value);
-   if constexpr (std::endian::native != Endian)
-   {
-      std::ranges::reverse_copy(arr, out.begin());
-   }
-   else
-   {
-      std::ranges::copy(arr, out.begin());
-   }
+   return static_cast<std::make_signed_t<T>>(val);
 }
 
 /**
@@ -274,23 +61,10 @@ template <typename T>
 [[nodiscard]] constexpr auto from_bytes(std::span<const std::byte, sizeof(T)> bytes) noexcept -> T
    requires std::is_trivially_copyable_v<T>
 {
-   return from_bytes_as<std::endian::native, T>(bytes);
-}
-
-/**
- * @brief Converts an object to an array of bytes.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam T The type to convert to a byte array.
- * @param value An object of type T to convert to a byte array.
- * @return The byte array representation of the object.
- */
-template <typename T>
-[[nodiscard]] constexpr auto to_bytes(T const& value) noexcept -> byte_array<sizeof(T)>
-   requires std::is_trivially_copyable_v<T>
-{
-   return to_bytes_as<std::endian::native>(value);
+   return [&]<std::size_t... I>(std::index_sequence<I...>)
+   {
+      return std::bit_cast<T>(byte_array<sizeof(T)>{bytes[I]...});
+   }(std::make_index_sequence<sizeof(T)>{});
 }
 
 /**
@@ -309,113 +83,204 @@ template <typename T>
 constexpr auto to_bytes(T const& value, std::span<std::byte, sizeof(T)> out) noexcept -> void
    requires std::is_trivially_copyable_v<T>
 {
-   to_bytes_as<std::endian::native>(value, out);
+   [&]<std::size_t... I>(std::index_sequence<I...>)
+   {
+      const auto array = std::bit_cast<byte_array<sizeof(T)>>(value);
+      ((out[I] = array[I]), ...);
+   }(std::make_index_sequence<sizeof(T)>{});
 }
 
 /**
- * @brief Converts an array of bytes in little endian format to an object of type T with native
- * endian format.
+ * @brief Converts an object to an array of bytes.
  *
  * The type T must meet the requirements of std::is_trivially_copyable_v.
  *
- * @tparam T The type to construct.
- * @param bytes A byte array to convert to an object of type T.
- * @return The endian-converted object representation of the byte array.
+ * @tparam T The type to convert to a byte array.
+ * @param value An object of type T to convert to a byte array.
+ * @return The byte array representation of the object.
  */
 template <typename T>
+[[nodiscard]] constexpr auto to_bytes(T const& value) noexcept -> byte_array<sizeof(T)>
+   requires std::is_trivially_copyable_v<T>
+{
+   return std::bit_cast<byte_array<sizeof(T)>>(value);
+}
+
+/**
+ * @brief Left shifts an integral.
+ *
+ * Protects against shift count overflow, where the shift amount is larger than the bit width of the
+ * type.
+ *
+ * Unlike the right shift operator, this does not participate in integral promotion,
+ *
+ * Partial implementation from P3793R1
+ * link: https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3793r1.html
+ *
+ * @param x The value to shift.
+ * @param s The number of bits to shift by.
+ * @return If s < width<T>, then x << s. Otherwise 0.
+ */
+template <std::integral T, std::integral S>
+[[nodiscard]] constexpr auto shl(T x, S s) noexcept -> T
+{
+   static constexpr auto width =
+      static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
+   return s < width ? static_cast<T>(x << s) : T{0};
+}
+
+/**
+ * @brief Right shifts an integral.
+ *
+ * Protects against shift count overflow, where the shift amount is larger than the bit width of the
+ * type.
+ *
+ * Unlike the right shift operator, this does not participate in integral promotion,
+ *
+ * This is a partial implementation from P3793R1.
+ * link: https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3793r1.html
+ *
+ *
+ * @param x The value to shift.
+ * @param s The number of bits to shift by.
+ * @return  If s < width<T>, then this returns x >> s. If s >= width<T>, then this returns either -1
+ * if x is negative or 0 if x is non-negative.
+ */
+template <std::integral T, std::integral S>
+[[nodiscard]] constexpr auto shr(T x, S s) noexcept -> T
+{
+   static constexpr auto width =
+      static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
+   return s < width ? static_cast<T>(x >> s) : static_cast<T>(x < 0 ? -1 : 0);
+}
+
+/**
+ * @brief Creates a bit mask with selected bits set to 1.
+ *
+ * @param indices All indices of the bits to set to 1.
+ * @return An integral value with all selected bits set to 1.
+ */
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto bit_mask(std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return (... | (shl(static_cast<T>(1), indices)));
+}
+
+/**
+ * @brief Masks the specified bits of a given value.
+ *
+ * The specified bit indices are set to 1, while all other bits are zero.
+ *
+ * @param value The variable to apply the mask.
+ * @param indices The indices of the bits to build the mask from.
+ *
+ * @return A new integral value from the masked bits of the input.
+ */
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto bits_at(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return bit_mask<T>(indices...) & value;
+}
+
+/**
+ * @brief Sets the selected bits of an integral value to 0.
+ *
+ * @param value The input.
+ * @param indices The indices of the bits to clear.
+ *
+ * @return A new integral with the selected bits of the input value set to 0.
+ */
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto clear_bits(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return value & static_cast<T>(~bit_mask<T>(indices...));
+}
+
+/**
+ * @brief Sets the selected bits of an integral value to 1.
+ *
+ * @param value The input.
+ * @param indices The indices of the bits to set to 1.
+ *
+ * @return A new integral with the selected bits of the input value set to 1.
+ */
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto set_bits(T value, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
+{
+   return value | bit_mask<T>(indices...);
+}
+
+/**
+ * @brief Sets the selected bits of an integral value to 1 if a condition is true.
+ *
+ * @param value The input.
+ * @param condition Only sets the bits to 1 if this is true.
+ * @param indices The indices of the bits to set to 1.
+ *
+ * @return If condition is true, a new integral with the selected bits of the input value set to 1.
+ * If condition is false, then this function forwards the input and does nothing.
+ */
+template <integral_or_enum T>
 [[nodiscard]]
-constexpr auto from_bytes_little(std::span<const std::byte, sizeof(T)> bytes) noexcept -> T
-   requires std::is_trivially_copyable_v<T>
+constexpr auto set_bits_if(T value, bool condition, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
 {
-   return from_bytes_as<std::endian::little, T>(bytes);
+   return condition ? set_bits(value, indices...) : value;
 }
 
 /**
- * @brief Converts an object in little endian format to an array of bytes in native endian format.
+ * @brief Sets the selected bits of an integral value to 0 if a condition is true.
  *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
+ * @param value The input.
+ * @param condition Only sets the bits to 0 if this is true.
+ * @param indices The indices of the bits to set to 0.
  *
- * @tparam T The type to convert to a byte array.
- * @param value An object of type T to convert to a byte array.
- * @return The endian-converted byte array representation of the object.
+ * @return If condition is true, a new integral with the selected bits of the input value set to 0.
+ * If condition is false, then this function forwards the input and does nothing.
  */
-template <typename T>
-[[nodiscard]] constexpr auto to_bytes_little(T const& value) noexcept -> byte_array<sizeof(T)>
-   requires std::is_trivially_copyable_v<T>
-{
-   return to_bytes_as<std::endian::little>(value);
-}
-
-/**
- * @brief Converts an object in little endian format to an array of bytes in native endian format.
- *
- * This overload writes to an out param instead of returning an array of bytes. This is useful if
- * one needs to construct a byte buffer from multiple objects.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam T The type to convert to a byte array.
- * @param value An object of type T to convert to a byte array.
- * @param out The endian-converted byte array representation of the object.
- */
-template <typename T>
-constexpr auto to_bytes_little(T const& value, std::span<std::byte, sizeof(T)> out) noexcept -> void
-   requires std::is_trivially_copyable_v<T>
-{
-   to_bytes_as<std::endian::little>(value, out);
-}
-
-/**
- * @brief Converts an array of bytes in big endian format to an object of type T with native
- * endian format.
- *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam T The type to construct.
- * @param bytes A byte array to convert to an object of type T.
- * @return The endian-converted object representation of the byte array.
- */
-template <typename T>
+template <integral_or_enum T>
 [[nodiscard]]
-constexpr auto from_bytes_big(std::span<const std::byte, sizeof(T)> bytes) noexcept -> T
-   requires std::is_trivially_copyable_v<T>
+constexpr auto clear_bits_if(T value, bool condition, std::integral auto... indices) noexcept -> T
+   requires(sizeof...(indices) > 0)
 {
-   return from_bytes_as<std::endian::big, T>(bytes);
+   return condition ? clear_bits(value, indices...) : value;
 }
 
 /**
- * @brief Converts an object in big endian format to an array of bytes in native endian format.
+ * @brief Creats an integral mask with the specified bytes set to ones.
  *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam T The type to convert to a byte array.
- * @param value An object of type T to convert to a byte array.
- * @return The endian-converted byte array representation of the object.
+ * @param indices The indices of the bytes to set to 0b11111111
+ * @return A new mask with the specified bytes set.
  */
-template <typename T>
-[[nodiscard]] constexpr auto to_bytes_big(T const& value) noexcept -> byte_array<sizeof(T)>
-   requires std::is_trivially_copyable_v<T>
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto byte_mask(std::integral auto... indices) noexcept -> T
+   requires((sizeof...(indices) > 0))
 {
-   return to_bytes_as<std::endian::big>(value);
+   assert((... && (indices < sizeof(T))));
+
+   auto bytes = byte_array<sizeof(T)>{};
+   ((bytes[indices] = std::byte{0xFF}), ...);
+   return std::bit_cast<T>(bytes);
 }
 
 /**
- * @brief Converts an object in big endian format to an array of bytes in native endian format.
+ * @brief Gets a new integral value from the masked bytes of the input.
  *
- * This overload writes to an out param instead of returning an array of bytes. This is useful if
- * one needs to construct a byte buffer from multiple objects.
+ * @param value The input value.
+ * @param indices The byte indices to mask with 0b11111111.
  *
- * The type T must meet the requirements of std::is_trivially_copyable_v.
- *
- * @tparam T The type to convert to a byte array.
- * @param value An object of type T to convert to a byte array.
- * @param out The endian-converted byte array representation of the object.
+ * @return A new integral value from the masked bytes of the input.
  */
-template <typename T>
-constexpr auto to_bytes_big(T const& value, std::span<std::byte, sizeof(T)> out) noexcept -> void
-   requires std::is_trivially_copyable_v<T>
+template <integral_or_enum T>
+[[nodiscard]] constexpr auto bytes_at(T value, std::integral auto... indices) noexcept -> T
+   requires((sizeof...(indices) > 0))
 {
-   to_bytes_as<std::endian::big>(value, out);
+   assert((... && (indices < sizeof(T))));
+   return byte_mask<T>(indices...) & value;
 }
 
 } // namespace picocpp

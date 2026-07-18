@@ -36,7 +36,7 @@ constexpr auto byteswap_native(std::integral auto value) noexcept -> std::integr
  * @return If the native endian-ness is not little endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-constexpr auto from_little_endian(std::integral auto value) noexcept -> std::integral auto
+constexpr auto little_to_native(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::little>(value);
 }
@@ -48,7 +48,7 @@ constexpr auto from_little_endian(std::integral auto value) noexcept -> std::int
  * @return If the native endian-ness is not little endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-constexpr auto to_little_endian(std::integral auto value) noexcept -> std::integral auto
+constexpr auto native_to_little(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::little>(value);
 }
@@ -60,7 +60,7 @@ constexpr auto to_little_endian(std::integral auto value) noexcept -> std::integ
  * @return If the native endian-ness is not big endian, then this returns an integer with
  * the reversed bytes from value. Otherwise returns value unchanged.
  */
-constexpr auto from_big_endian(std::integral auto value) noexcept -> std::integral auto
+constexpr auto big_to_native(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::big>(value);
 }
@@ -72,7 +72,7 @@ constexpr auto from_big_endian(std::integral auto value) noexcept -> std::integr
  * @return If the native endian-ness is not big endian, then this returns an integer
  * with the reversed bytes from value. Otherwise returns value unchanged.
  */
-constexpr auto to_big_endian(std::integral auto value) noexcept -> std::integral auto
+constexpr auto native_to_big(std::integral auto value) noexcept -> std::integral auto
 {
    return detail::byteswap_native<std::endian::big>(value);
 }

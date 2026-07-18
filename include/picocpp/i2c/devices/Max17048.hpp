@@ -100,40 +100,42 @@ class Max17048
    /**
     * @brief This register is ridiculous with a bunch of unrelated junk piled in.
     */
-   struct VoltageResetID
+   class VoltageResetID
    {
+      // Units are in 40mV per raw integral unit.
+      static constexpr auto mv_units = std::uint16_t{40};
+
+      // Min and max values from the datasheet
+      static constexpr auto min_voltage_mv = std::uint16_t{2280};
+      static constexpr auto max_voltage_mv = std::uint16_t{3480};
+
+    public:
       std::uint16_t voltage_level;    ///< Reset voltage in mV.
       std::uint8_t id;                ///< Unique ID for the specific IC.
       bool disable_analog_comparator; ///< Set to disable the analog comparator.
 
       /**
-       * @brief
+       * @brief Constructs a VoltageResetID from a raw register value.
        *
-       * @param
-       * @param
-       *
-       * @return
+       * @param raw The integral register value after endian conversion.
+       * @return A new VoltageResetID.
        */
       [[nodiscard]] static auto from_int(RegisterValue raw) noexcept -> VoltageResetID;
 
       /**
-       * @brief
+       * @brief Constructs a raw register value from a VoltageResetID.
        *
-       * @param
-       * @param
-       *
-       * @return
+       * @param vreset The VoltageResetID.
+       * @return A raw register value.
        */
       [[nodiscard]] static auto to_int(VoltageResetID const& vreset) noexcept -> RegisterValue;
 
     private:
       /**
-       * @brief
+       * @brief Clamps the voltage to min and max values from the datasheet in mV units.
        *
-       * @param
-       * @param
-       *
-       * @return
+       * @param input_voltage_mv The voltage in mV to clamp.
+       * @return The clamped voltage value.
        */
       [[nodiscard]] static auto clamp_voltage(std::uint16_t input_voltage_mv) noexcept
          -> std::uint16_t;
@@ -238,52 +240,59 @@ class Max17048
    [[nodiscard]] auto read_voltage_alerts() noexcept -> Expected<VoltageAlerts>;
 
    /**
-    * @brief
+    * @brief Reads the charge rate from the CRATE register.
     *
-    * @param
-    * @param
+    * The charge rate is in units of percent per hour.
     *
-    * @return
+    * @return An expected containing the charge rate on success., otherwise an error indicating why
+    * the read failed.
     */
    [[nodiscard]] auto read_charge_rate() noexcept -> Expected<float>;
 
    /**
-    * @brief
+    * @brief Reads the ID from the VRESET/ID register.
     *
-    * @param
-    * @param
+    * From the datasheet:
+    * ID is an 8-bit read-only value that is one-time programmable at the factory, which can be used
+    * as an identifier to distinguish multiple cell types in production. Writes to these bits are
+    * ignored.
     *
-    * @return
+    * @return An expected containing the ID from VRESET/ID register on success, otherwise an error
+    * indicating why the write failed.
     */
    [[nodiscard]] auto read_id() noexcept -> Expected<std::uint8_t>;
 
    /**
-    * @brief
+    * @brief Reads the contents of the VRESET/ID register parsed into a struct.
     *
-    * @param
-    * @param
-    *
-    * @return
+    * @return An expected type containing a struct with the contents of the VRESET/ID register on
+    * success, otherwise an error indicating why the read failed.
     */
    [[nodiscard]] auto read_vreset_id() noexcept -> Expected<VoltageResetID>;
 
    /**
-    * @brief
+    * @brief Writes the VRESET/ID register with the contents of a VoltageResetID struct.
     *
-    * @param
-    * @param
-    *
-    * @return
+    * @param vreset A struct with the corresponding VRESET/ID register values.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto write_vreset_id(VoltageResetID const& vreset) noexcept -> Expected<void>;
 
    /**
-    * @brief
+    * @brief Writes the VRESET threshold value of the VRESET/ID register.
     *
-    * @param
-    * @param
+    * From the datasheet:
+    * Adjusts a fast analog comparator and a slower digital ADC threshold to detect battery removal
+    * and reinsertion. For captive batteries, set to 2.5V. For removable batteries, set to at least
+    * 300mV below the application’s empty voltage, according to the desired reset threshold for your
+    * application. If the comparator is enabled, the IC resets 1ms after VCELL rises above the
+    * threshold. Otherwise, the IC resets 250ms after the VCELL register rises above the threshold.
     *
-    * @return
+    * The theshold needs to be in the range [2280, 3480] mV and will be clamped if outside of that
+    * range.
+    *
+    * @param voltage_mv The VRESET voltage in mV.
+    * @return An empty expected type on success, otherwise an error indicating why the write failed.
     */
    auto write_vreset_threshold(std::uint16_t voltage_mv) noexcept -> Expected<void>;
 

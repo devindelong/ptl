@@ -9,6 +9,7 @@
 
 #include "picocpp/i2c/devices/Max17048.hpp"
 #include "picocpp/bit.hpp"
+#include "picocpp/endian.hpp"
 #include "picocpp/i2c/Controller.hpp"
 
 #include <algorithm>
@@ -114,28 +115,37 @@ auto Max17048::AlertFlags::from_int(RegisterValue raw) noexcept -> AlertFlags
 auto Max17048::VoltageResetID::clamp_voltage(std::uint16_t input_voltage_mv) noexcept
    -> std::uint16_t
 {
-   // Min and max values from the datasheet
-   static constexpr auto min_voltage_mv = std::uint16_t{2280};
-   static constexpr auto max_voltage_mv = std::uint16_t{3480};
    return std::clamp(input_voltage_mv, min_voltage_mv, max_voltage_mv);
 }
 
 auto Max17048::VoltageResetID::from_int(RegisterValue raw) noexcept -> VoltageResetID
 {
    auto bytes = to_bytes(raw);
-   auto vreset_dis = static_cast<std::uint16_t>(bytes[1]);
-   return {
-      .voltage_level = static_cast<std::uint16_t>(40u * (vreset_dis >> 1)),
-      .id = static_cast<std::uint8_t>(bytes[0]),
-      .disable_analog_comparator = static_cast<bool>(bits_at(vreset_dis, 0))};
+   // Unique identifier of the IC is the lowest byte.
+   auto real_id = static_cast<std::uint8_t>(bytes[0]);
+   // Convert upper 7 bits of the upper byte to a real voltage value.
+   auto vreset = std::to_underlying(bytes[1]);
+   auto real_voltage = static_cast<std::uint16_t>(mv_units * shr(vreset, 1));
+   // Get the analog comparator disabled value from the lowest bit of the upper byte.
+   auto analog_comp = static_cast<bool>(bits_at(vreset, 0));
+
+   // Return the VoltageResetID struct.
+   return {.voltage_level = real_voltage, .id = real_id, .disable_analog_comparator = analog_comp};
 }
 
 auto Max17048::VoltageResetID::to_int(VoltageResetID const& vreset) noexcept -> RegisterValue
 {
-   auto volt = static_cast<std::uint8_t>((clamp_voltage(vreset.voltage_level) / 40u) << 1);
-   volt = set_bits_if(volt, vreset.disable_analog_comparator, 0);
-   auto bytes = byte_array<2>{static_cast<std::byte>(vreset.id), static_cast<std::byte>(volt)};
-   return from_bytes<RegisterValue>(bytes);
+   // Convert the voltage level back to it's raw integral form for the IC.
+   auto raw_voltage = clamp_voltage(vreset.voltage_level) / mv_units;
+   // Convert to a byte and set the upper 7 bits to the raw integral voltage value. The lowest
+   // bit is the analog comparator disable bit. Also set that bit if the bool value for that is
+   // true.
+   auto voltage_byte =
+      static_cast<std::byte>(set_bits_if(shl(raw_voltage, 1), vreset.disable_analog_comparator, 0));
+   // The lowest byte is a unique identifer for the IC.
+   auto id_byte = static_cast<std::byte>(vreset.id);
+   // Create the RegisterValue (std::uint16_t) from the byte array.
+   return from_bytes<RegisterValue>(byte_array<2>{id_byte, voltage_byte});
 }
 
 // --------------------------------------------------------------------------
@@ -167,8 +177,8 @@ auto Max17048::read_charge() noexcept -> Expected<ChargeState>
       .transform(
          [](RegisterValue raw) -> ChargeState
          {
-            auto bytes = to_bytes_big(raw);
-            return {to_underlying(bytes[0]), to_underlying(bytes[1])};
+            auto bytes = to_bytes(raw);
+            return {to_underlying(bytes[1]), to_underlying(bytes[0])};
          });
 }
 
@@ -254,7 +264,7 @@ auto Max17048::write_vreset_id(VoltageResetID const& vreset) noexcept -> Expecte
 auto Max17048::write_vreset_threshold(std::uint16_t voltage_mv) noexcept -> Expected<void>
 {
    return read_vreset_id().and_then(
-      [&](VoltageResetID vreset) -> Expected<void>
+      [&](VoltageResetID&& vreset) -> Expected<void>
       {
          vreset.voltage_level = voltage_mv;
          return write_vreset_id(vreset);
@@ -279,13 +289,13 @@ auto Max17048::read_register_(std::byte reg) noexcept -> Expected<RegisterValue>
 {
    return i2c_write_({std::addressof(reg), 1}, true)
       .and_then([this]() { return i2c_read_(); })
-      .transform(from_bytes_big<RegisterValue>);
+      .transform([&](auto raw) { return big_to_native(from_bytes<RegisterValue>(raw)); });
 }
 
 auto Max17048::write_register_(std::byte reg, RegisterValue value) noexcept -> Expected<void>
 {
    auto tx_buffer = byte_array<3>{reg};
-   to_bytes_big(value, std::span{tx_buffer}.last<2>());
+   to_bytes(native_to_big(value), std::span{tx_buffer}.last<2>());
    return i2c_write_(tx_buffer);
 }
 

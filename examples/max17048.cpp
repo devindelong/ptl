@@ -102,5 +102,10 @@ int main()
          printf("VRESET: %i \n", vreset->voltage_level);
          printf("VRESET[DIS]: %i \n", vreset->disable_analog_comparator);
       }
+
+      if (auto crate = battery_monitor.read_charge_rate())
+      {
+         printf("CRATE: %f\n", crate.value());
+      }
    }
 }

@@ -10,6 +10,7 @@
 #include "picocpp/i2c/devices/Sht45.hpp"
 #include "picocpp/bit.hpp"
 #include "picocpp/crc.hpp"
+#include "picocpp/endian.hpp"
 
 namespace picocpp::i2c
 {
@@ -70,8 +71,8 @@ constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
    if (crc8_validate(temp_data, temp_crc) && crc8_validate(rh_data, rh_crc))
    {
       return Measurement{
-         .temperature = calc_temp(from_bytes_big<std::uint16_t>(temp_data)),
-         .relative_humidity = calc_rh(from_bytes_big<std::uint16_t>(rh_data))};
+         .temperature = calc_temp(big_to_native(from_bytes<std::uint16_t>(temp_data))),
+         .relative_humidity = calc_rh(big_to_native(from_bytes<std::uint16_t>(rh_data)))};
    }
    else
    {
