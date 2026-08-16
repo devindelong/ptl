@@ -58,7 +58,7 @@ class Controller
     * @brief Get the i2c number.
     * @return The i2c number.
     */
-   [[nodiscard]] constexpr auto get_index() const noexcept -> std::size_t
+   [[nodiscard]] constexpr auto index() const noexcept -> std::size_t
    {
       return index_from(i2c_instance_);
    }
@@ -67,7 +67,7 @@ class Controller
     * @brief Get the i2c hardware instance.
     * @return The hardware instance of type i2c_inst_t.
     */
-   [[nodiscard]] constexpr auto get_hardware_instance() const noexcept -> i2c_inst_t*
+   [[nodiscard]] constexpr auto hardware_instance() const noexcept -> i2c_inst_t*
    {
       return i2c_instance_;
    }
@@ -105,11 +105,11 @@ class Controller
     * @return An expeceted on success, otherwise an unexpected.
     */
    auto write_blocking(
-      std::uint8_t address, std::span<const std::byte> source, bool nostop = false) noexcept
+      std::uint8_t address, std::span<const std::byte> source, bool send_stop = true) noexcept
       -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
-      auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, source.size(), nostop);
+      auto status = i2c_write_blocking(i2c_instance_, address, data_ptr, source.size(), !send_stop);
       return to_unexpected(status, source.size());
    }
 
@@ -123,11 +123,12 @@ class Controller
     *
     * @return An expeceted on success, otherwise an unexpected.
     */
-   auto read_blocking(std::uint8_t address, std::span<std::byte> dest, bool nostop = false) noexcept
+   auto
+   read_blocking(std::uint8_t address, std::span<std::byte> dest, bool send_stop = true) noexcept
       -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
-      auto status = i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), nostop);
+      auto status = i2c_read_blocking(i2c_instance_, address, data_ptr, dest.size(), !send_stop);
       return to_unexpected(status, dest.size());
    }
 
@@ -143,11 +144,11 @@ class Controller
     * @return An expeceted with a byte array on success, otherwise an unexpected.
     */
    template <std::size_t NumBytes>
-   auto read_blocking(std::uint8_t address, bool nostop = false) noexcept
+   auto read_blocking(std::uint8_t address, bool send_stop = true) noexcept
       -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
-      return read_blocking(address, dest, nostop)
+      return read_blocking(address, dest, !send_stop)
          .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 
@@ -168,13 +169,14 @@ class Controller
       std::uint8_t address,
       std::span<const std::byte> source,
       chrono::chrono_time_point auto time_point,
-      bool nostop = false) -> Expected<void>
+      bool send_stop = true) -> Expected<void>
    {
       auto source_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
 
       // Do the write with the pico-sdk for now.
       auto status = i2c_write_blocking_until(
-         i2c_instance_, address, source_ptr, source.size(), nostop, to_microseconds(time_point));
+         i2c_instance_, address, source_ptr, source.size(), !send_stop,
+         to_microseconds(time_point));
 
       // Convert the pico-sdk error to std::expected.
       return to_unexpected(status, source.size());
@@ -195,13 +197,13 @@ class Controller
       std::uint8_t address,
       std::span<std::byte> dest,
       chrono::chrono_time_point auto time_point,
-      bool nostop = false) -> Expected<void>
+      bool send_stop = true) -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
 
       // Do the read with the pico-sdk for now.
       auto status = i2c_read_blocking_until(
-         i2c_instance_, address, data_ptr, dest.size(), nostop, to_microseconds(time_point));
+         i2c_instance_, address, data_ptr, dest.size(), !send_stop, to_microseconds(time_point));
 
       // Convert the pico-sdk error to std::expected
       return to_unexpected(status, dest.size());
@@ -221,11 +223,11 @@ class Controller
     */
    template <std::size_t NumBytes>
    auto read_blocking_until(
-      std::uint8_t address, chrono::chrono_time_point auto time_point, bool nostop = false)
+      std::uint8_t address, chrono::chrono_time_point auto time_point, bool send_stop = true)
       -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
-      return read_blocking_until(address, to_microseconds(time_point), dest, nostop)
+      return read_blocking_until(address, to_microseconds(time_point), dest, !send_stop)
          .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 
@@ -246,11 +248,11 @@ class Controller
       std::uint8_t address,
       std::span<const std::byte> source,
       chrono::chrono_duration auto timeout,
-      bool nostop = false) noexcept -> Expected<void>
+      bool send_stop = true) noexcept -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t const*>(source.data());
       auto status = i2c_write_timeout_us(
-         i2c_instance_, address, data_ptr, source.size(), nostop, to_microseconds(timeout));
+         i2c_instance_, address, data_ptr, source.size(), !send_stop, to_microseconds(timeout));
       return to_unexpected(status, source.size());
    }
 
@@ -269,11 +271,11 @@ class Controller
       std::uint8_t address,
       std::span<std::byte> dest,
       chrono::chrono_duration auto timeout,
-      bool nostop = false) noexcept -> Expected<void>
+      bool send_stop = true) noexcept -> Expected<void>
    {
       auto data_ptr = reinterpret_cast<std::uint8_t*>(dest.data());
       auto status = i2c_read_timeout_us(
-         i2c_instance_, address, data_ptr, dest.size(), nostop, to_microseconds(timeout));
+         i2c_instance_, address, data_ptr, dest.size(), !send_stop, to_microseconds(timeout));
       return to_unexpected(status, dest.size());
    }
 
@@ -291,11 +293,11 @@ class Controller
     */
    template <std::size_t NumBytes>
    auto read_blocking_for(
-      std::uint8_t address, chrono::chrono_duration auto timeout, bool nostop = false)
+      std::uint8_t address, chrono::chrono_duration auto timeout, bool send_stop = true)
       -> Expected<byte_array<NumBytes>>
    {
       auto dest = byte_array<NumBytes>{};
-      return read_blocking_for(address, to_microseconds(timeout), dest, nostop)
+      return read_blocking_for(address, to_microseconds(timeout), dest, !send_stop)
          .and_then([&dest]() { return Expected<byte_array<NumBytes>>{dest}; });
    }
 

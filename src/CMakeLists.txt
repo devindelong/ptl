@@ -18,6 +18,7 @@ add_library(${PICO_CPP_LIBRARY} STATIC ${PICO_CPP_SOURCES})
  target_link_libraries(${PICO_CPP_LIBRARY}
    pico_stdlib  # pico-sdk
    hardware_i2c # pico-sdk
+   hardware_spi # pico-sdk
  )
 
 # Set the include directory

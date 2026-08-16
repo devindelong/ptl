@@ -287,7 +287,7 @@ auto Max17048::i2c_read_() noexcept -> Expected<byte_array<2>>
 
 auto Max17048::read_register_(std::byte reg) noexcept -> Expected<RegisterValue>
 {
-   return i2c_write_({std::addressof(reg), 1}, true)
+   return i2c_write_({std::addressof(reg), 1}, false)
       .and_then([this]() { return i2c_read_(); })
       .transform([&](auto raw) { return big_to_native(from_bytes<RegisterValue>(raw)); });
 }
