@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "picocpp/detail/ConstantArray.hpp"
+#include "picocpp/iterator/null_inserter.hpp"
 #include "picocpp/register/alias.hpp"
 
 #include "hardware/resets.h"
@@ -19,7 +19,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
+#include <hardware/structs/spi.h>
 #include <optional>
 #include <ranges>
 
@@ -36,11 +36,7 @@ concept spi_data_frame =
    (std::unsigned_integral<T> && !std::same_as<T, bool> && (sizeof(T) >= 1 || sizeof(T) <= 2));
 
 template <typename R>
-concept spi_data_range = std::ranges::random_access_range<R> && std::ranges::sized_range<R> &&
-                         spi_data_frame<std::ranges::range_value_t<R>>;
-
-template <typename... Args>
-concept all_spi_data_range = (... && spi_data_range<Args>);
+concept spi_data_range = std::ranges::range<R> && spi_data_frame<std::ranges::range_value_t<R>>;
 
 enum class SpiClockPolarity : std::uint8_t
 {
@@ -69,7 +65,20 @@ class SpiController
  public:
    static constexpr auto fifo_depth = 8;
 
-   constexpr explicit SpiController(spi_inst_t* instance) : spi_hw_{*spi_get_hw(instance)} {}
+   /**
+    * @brief Construct from a SPI hardware index.
+    * @param index The SPI index (eiher 0 or 1)
+    */
+   constexpr explicit SpiController(std::size_t index) : address_{hardware_address_from(index)} {}
+
+   /**
+    * @brief Gets a reference to the HW register struct.
+    * @return The SPI register struct.
+    */
+   [[nodiscard]] auto get_hw() const noexcept -> spi_hw_t&
+   {
+      return *reinterpret_cast<spi_hw_t*>(address_);
+   }
 
    /**
     * @brief Initializes and configures the SPI module.
@@ -91,13 +100,13 @@ class SpiController
     * @brief Enables the SPI module.
     * @detail Sets the SSE register bits to 1.
     */
-   auto enable() noexcept -> void { set_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_SSE_BITS); }
+   auto enable() noexcept -> void { set_register_bits(get_hw().cr1, SPI_SSPCR1_SSE_BITS); }
 
    /**
     * @brief Disables the SPI module.
     * @details Sets the SSE register bits to 0.
     */
-   auto disable() noexcept -> void { clear_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_SSE_BITS); }
+   auto disable() noexcept -> void { clear_register_bits(get_hw().cr1, SPI_SSPCR1_SSE_BITS); }
 
    /**
     * @brief Checks if the SPI module is enabled.
@@ -105,7 +114,7 @@ class SpiController
     */
    [[nodiscard]] auto enabled() noexcept -> bool
    {
-      return static_cast<bool>(spi_hw_.get().cr1 & SPI_SSPCR1_SSE_BITS);
+      return static_cast<bool>(get_hw().cr1 & SPI_SSPCR1_SSE_BITS);
    }
 
    /**
@@ -114,7 +123,7 @@ class SpiController
     */
    auto enable_dma() noexcept -> void
    {
-      set_register_bits(spi_hw_.get().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
+      set_register_bits(get_hw().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
    }
 
    /**
@@ -123,7 +132,7 @@ class SpiController
     */
    auto disable_dma() noexcept -> void
    {
-      clear_register_bits(spi_hw_.get().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
+      clear_register_bits(get_hw().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
    }
 
    /**
@@ -131,10 +140,7 @@ class SpiController
     * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
     * shifter internally.
     */
-   auto enable_loopback() noexcept -> void
-   {
-      set_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_LBM_BITS);
-   }
+   auto enable_loopback() noexcept -> void { set_register_bits(get_hw().cr1, SPI_SSPCR1_LBM_BITS); }
 
    /**
     * @brief Disables loopback mode.
@@ -143,7 +149,7 @@ class SpiController
     */
    auto disable_loopback() noexcept -> void
    {
-      clear_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_LBM_BITS);
+      clear_register_bits(get_hw().cr1, SPI_SSPCR1_LBM_BITS);
    }
 
    /**
@@ -209,7 +215,7 @@ class SpiController
     */
    [[nodiscard]] auto busy() const noexcept -> bool
    {
-      return static_cast<bool>(spi_hw_.get().sr & SPI_SSPSR_BSY_BITS);
+      return static_cast<bool>(get_hw().sr & SPI_SSPSR_BSY_BITS);
    }
 
    /**
@@ -219,7 +225,7 @@ class SpiController
    [[nodiscard]] auto tx_buffer_full() const noexcept -> bool
    {
       // SPI_SSPSR_TNF_BITS [RO]: Transmit FIFO Not Full.
-      return not static_cast<bool>(spi_hw_.get().sr & SPI_SSPSR_TNF_BITS);
+      return not static_cast<bool>(get_hw().sr & SPI_SSPSR_TNF_BITS);
    }
 
    /**
@@ -229,7 +235,7 @@ class SpiController
    [[nodiscard]] auto tx_buffer_empty() const noexcept -> bool
    {
       // SPI_SSPSR_TFE_BITS [RO]: Transmit FIFO Empty.
-      return static_cast<bool>(spi_hw_.get().sr & SPI_SSPSR_TFE_BITS);
+      return static_cast<bool>(get_hw().sr & SPI_SSPSR_TFE_BITS);
    }
 
    /**
@@ -239,7 +245,7 @@ class SpiController
    [[nodiscard]] auto rx_buffer_full() const noexcept -> bool
    {
       // SPI_SSPSR_RFF_BITS [RO]: Receive FIFO Full.
-      return static_cast<bool>(spi_hw_.get().sr & SPI_SSPSR_RFF_BITS);
+      return static_cast<bool>(get_hw().sr & SPI_SSPSR_RFF_BITS);
    }
 
    /**
@@ -249,7 +255,7 @@ class SpiController
    [[nodiscard]] auto rx_buffer_empty() const noexcept -> bool
    {
       // SPI_SSPSR_RNE_BITS [RO]: Receiver FIFO Not Empty.
-      return not static_cast<bool>(spi_hw_.get().sr & SPI_SSPSR_RNE_BITS);
+      return not static_cast<bool>(get_hw().sr & SPI_SSPSR_RNE_BITS);
    }
 
    /**
@@ -259,7 +265,7 @@ class SpiController
    template <spi_data_frame T>
    auto write(T value) noexcept -> void
    {
-      spi_hw_.get().dr = to_register_(value);
+      get_hw().dr = to_register_(value);
    }
 
    /**
@@ -269,7 +275,7 @@ class SpiController
    template <spi_data_frame T>
    auto read() noexcept -> T
    {
-      return from_register_<T>(spi_hw_.get().dr);
+      return from_register_<T>(get_hw().dr);
    }
 
    /**
@@ -330,38 +336,53 @@ class SpiController
    /**
     * @brief Simultaneously writes to and reads from the SPI device.
     * @param tx_data The data frames to write.
-    * @return An array containing the received data frames.
+    * @param rx_out_itr An output iterator to wwrite the received data frames to.
+    * @return The RX iterator after writing all received data frames to it.
+    * @note The size of tx_data must equal the size of rx_data.
     */
-   template <std::size_t N, std::ranges::input_range R>
-   auto transfer(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
-      requires spi_data_range<R>
+   template <std::ranges::input_range R, std::weakly_incrementable O>
+   auto transfer(R&& tx_data, O rx_out_it) noexcept -> O
+      requires spi_data_range<R> && std::indirectly_writable<O, std::ranges::range_value_t<R>>
    {
-      assert(N == std::ranges::size(tx_data));
+      auto tx_it = std::ranges::begin(tx_data);
+      auto tx_end = std::ranges::end(tx_data);
 
-      auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
-      transfer(tx_data, rx_data);
-      return rx_data;
+      // Words written but not yet read back. Bounding this by the FIFO depth is what keeps the
+      // RX FIFO from overflowing while we outpace the bus.
+      auto in_flight = std::ptrdiff_t{0};
+
+      // Drive the bus until everything is sent and nothing is still outstanding.
+      while (tx_it != tx_end || in_flight > 0)
+      {
+         if (tx_it != tx_end && in_flight < fifo_depth && try_write(*tx_it))
+         {
+            ++tx_it;
+            ++in_flight;
+         }
+
+         if (auto word = try_read<std::ranges::range_value_t<R>>())
+         {
+            *rx_out_it = *word;
+            ++rx_out_it;
+            --in_flight;
+         }
+      }
+
+      return rx_out_it;
    }
 
    /**
     * @brief Simultaneously writes to and reads from the SPI device.
     * @param tx_data The data frames to write.
-    * @param rx_data A buffer for the received data frames.
-    * @note The size of tx_data must equal the size of rx_data.
+    * @return An array containing the received data frames.
     */
-   template <std::ranges::input_range RI, std::ranges::range RO>
-   auto transfer(RI&& tx_data, RO& rx_data) noexcept -> void
-      requires all_spi_data_range<RI, RO>
+   template <std::size_t N, std::ranges::input_range R>
+   auto transfer_n(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
+      requires spi_data_range<R> && std::ranges::sized_range<R>
    {
-      assert(std::ranges::size(tx_data) == std::ranges::size(rx_data));
-
-      auto tx_index = 0;
-      auto rx_index = 0;
-      while (rx_index < std::ranges::size(rx_data))
-      {
-         tx_index += rx_fifo_bounded_write_(tx_data, tx_index, rx_index) ? 1 : 0;
-         rx_index += try_read(rx_data[rx_index]) ? 1 : 0;
-      }
+      auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
+      transfer(tx_data | std::views::take(N), rx_data.begin());
+      return rx_data;
    }
 
    /**
@@ -372,9 +393,7 @@ class SpiController
    auto write(R&& tx_data) noexcept -> void
       requires spi_data_range<R>
    {
-      using T = std::ranges::range_value_t<R>;
-      auto rx_data = detail::ConstantArray<T>{std::ranges::size(tx_data)};
-      transfer(tx_data, rx_data);
+      transfer(tx_data, null_inserter);
    }
 
    /**
@@ -382,42 +401,51 @@ class SpiController
     * @param rx_data A buffer for the received data frames.
     * @param repeated_tx_data A TX data frame to repeatedly write.
     */
-   template <std::ranges::range R>
-   auto read(R& rx_data, std::ranges::range_value_t<R> repeated_tx_data = {}) noexcept -> void
-      requires spi_data_range<R>
+   template <std::ranges::sized_range R>
+   auto read(R&& rx_data, std::ranges::range_value_t<R> repeated_tx_data) noexcept -> void
+      requires spi_data_range<R> && std::ranges::output_range<R, std::ranges::range_value_t<R>>
    {
-      using T = std::ranges::range_value_t<R>;
-      auto tx_data = detail::ConstantArray<T>{std::ranges::size(rx_data), repeated_tx_data};
-      transfer(tx_data, rx_data);
+      transfer(
+         std::views::repeat(repeated_tx_data, std::ranges::size(rx_data)),
+         std::ranges::begin(rx_data));
+   }
+
+   /**
+    * @brief Read N data frames from the SPI device.
+    * @param repeated_tx_data A TX data frame to repeatedly write.
+    * @return An array of the RX data.
+    * @note The type for the data read is deduced from @p repeated_tx_data, so, for example, you
+    * must pass std::uint8_t{0xFF} to read 8-bit data frames.
+    */
+   template <std::size_t N, spi_data_frame T>
+   auto read_n(T repeated_tx_data) noexcept -> std::array<T, N>
+   {
+      auto result = std::array<T, N>{};
+      transfer(std::views::repeat(repeated_tx_data, N), std::ranges::begin(result));
+      return result;
    }
 
  private:
-   [[nodiscard]] auto get_reset_block_() noexcept -> std::uint32_t
+   /**
+    * @brief Gets the register address for SPI0 or SPI1.
+    * @param index The SPI index (0 or 1)
+    * @return The SPI register address.
+    */
+   [[nodiscard]] static constexpr auto hardware_address_from(std::size_t index) noexcept
+      -> std::uint32_t
    {
-      auto* hw_ptr = &spi_hw_.get();
-      assert(hw_ptr == spi0_hw || hw_ptr == spi1_hw);
-      return static_cast<std::uint32_t>(hw_ptr == spi0_hw ? RESET_SPI0 : RESET_SPI1);
+      assert(index == 0 || index == 1);
+      return index == 0 ? SPI0_BASE : SPI1_BASE;
    }
 
    /**
-    * @brief Sets the data bits format.
-    * @details This must be in the range [4, 16].
-    * @param num_bits The number of bits per data frame.
+    * @brief Gets the hardware reset block for the SPI instance.
     */
-   auto set_data_bits_unsafe_(std::uint8_t num_bits) noexcept -> void;
-
-   /**
-    * @brief Sets clock polarity and phase.
-    * @param cpol Clock polarity.
-    * @param Clock phase.
-    */
-   auto set_clock_unsafe_(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void;
-
-   /**
-    * @brief Sets the baud rate.
-    * @return The actual configured baud rate.
-    */
-   auto set_baudrate_unsafe_(std::uint32_t baudrate) noexcept -> std::uint32_t;
+   [[nodiscard]] constexpr auto get_reset_block_() noexcept -> std::uint32_t
+   {
+      assert(address_ == SPI0_BASE || address_ == SPI1_BASE);
+      return static_cast<std::uint32_t>(address_ == SPI0_BASE ? RESET_SPI0 : RESET_SPI1);
+   }
 
    /**
     * @brief Calculates clock dividers for the desired baud rate.
@@ -450,33 +478,12 @@ class SpiController
     * @return The data frame.
     */
    template <spi_data_frame T>
-   [[nodiscard]] static auto from_register_(std::uint32_t reg) noexcept -> T
+   [[nodiscard]] static constexpr auto from_register_(std::uint32_t reg) noexcept -> T
    {
       return static_cast<T>(reg);
    }
 
-   /**
-    * @brief Constrians writing to the TX FIFO so that the RX FIFO doesn't overflow.
-    * @param tx_data Array of data frames to write.
-    * @param tx_index The current index of the TX data.
-    * @param rx_index The current index of the RX data.
-    * @return True if a TX data frame was written, false if nothing was written.
-    */
-   template <std::ranges::input_range R>
-   auto rx_fifo_bounded_write_(R&& tx_data, std::size_t tx_index, std::size_t rx_index) noexcept
-      -> bool
-      requires spi_data_range<R>
-   {
-      // Can write/transmit if there is data to send and we are not outpacing the RX FIFO to where
-      // it can overflow.
-      if (tx_index < std::ranges::size(tx_data) && tx_index < (fifo_depth + rx_index))
-      {
-         return try_write(tx_data[tx_index]);
-      }
-      return false;
-   }
-
-   std::reference_wrapper<spi_hw_t> spi_hw_;
+   std::uint32_t address_;
 };
 
 } // namespace picocpp

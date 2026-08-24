@@ -28,47 +28,6 @@ constexpr auto POSTDIV_MAX = SCR_MAX + 1;
 namespace picocpp
 {
 
-// -----------------------------------------------------------------------------
-// SpiScopedDisabler
-// -----------------------------------------------------------------------------
-
-class SpiScopedDisabler
-{
- public:
-   [[nodiscard]] explicit SpiScopedDisabler(spi_inst_t* instance) noexcept
-       : register_{spi_get_hw(instance)}
-   {
-      disable_();
-   }
-   [[nodiscard]] explicit SpiScopedDisabler(spi_hw_t* instance) noexcept : register_{instance}
-   {
-      disable_();
-   }
-
-   ~SpiScopedDisabler() { restore_(); }
-
-   SpiScopedDisabler(SpiScopedDisabler const&) = delete;
-   auto operator=(SpiScopedDisabler const&) -> SpiScopedDisabler& = delete;
-   SpiScopedDisabler(SpiScopedDisabler&&) = delete;
-   auto operator=(SpiScopedDisabler&&) -> SpiScopedDisabler& = delete;
-
- private:
-   auto disable_() noexcept -> void
-   {
-      saved_state_ = register_->cr1 & SPI_SSPCR1_SSE_BITS;
-      clear_register_bits(register_->cr1, SPI_SSPCR1_SSE_BITS);
-   }
-
-   auto restore_() noexcept -> void { set_register_bits(register_->cr1, saved_state_); }
-
-   spi_hw_t* register_{nullptr};
-   std::uint32_t saved_state_{0};
-};
-
-// -----------------------------------------------------------------------------
-// SpiController
-// -----------------------------------------------------------------------------
-
 //
 // init
 //
@@ -79,7 +38,6 @@ auto SpiController::init(SpiConfig const& config) -> void
    deassert_reset();
    configure(config);
    enable_dma();
-   // enable();
 }
 
 //
@@ -88,11 +46,9 @@ auto SpiController::init(SpiConfig const& config) -> void
 
 auto SpiController::configure(SpiConfig const& config) -> void
 {
-   auto scoped_disabler = SpiScopedDisabler{&spi_hw_.get()};
-
-   set_baudrate_unsafe_(config.baudrate_hz);
-   set_clock_unsafe_(config.cpol, config.cpha);
-   set_data_bits_unsafe_(config.data_bits);
+   set_baudrate(config.baudrate_hz);
+   set_clock(config.cpol, config.cpha);
+   set_data_bits(config.data_bits);
 }
 
 //
@@ -110,56 +66,38 @@ auto SpiController::clear() noexcept -> void
 // set_data_bits
 //
 
-auto SpiController::set_data_bits_unsafe_(std::uint8_t num_bits) noexcept -> void
-{
-   assert(num_bits >= 4 && num_bits <= 16);
-   write_register_masked(spi_hw_.get().cr0, num_bits - 1, SPI_SSPCR0_DSS_BITS);
-}
-
 auto SpiController::set_data_bits(std::uint8_t num_bits) noexcept -> void
 {
-   auto scoped_disabler = SpiScopedDisabler{&spi_hw_.get()};
-   set_data_bits_unsafe_(num_bits);
+   assert(num_bits >= 4 && num_bits <= 16);
+   write_register_masked(get_hw().cr0, num_bits - 1, SPI_SSPCR0_DSS_BITS);
 }
 
 //
 // set_clock
 //
 
-auto SpiController::set_clock_unsafe_(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
+auto SpiController::set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
 {
    auto cpol_val = std::to_underlying(cpol) << SPI_SSPCR0_SPO_LSB;
    auto cpha_val = std::to_underlying(cpha) << SPI_SSPCR0_SPH_LSB;
    write_register_masked(
-      spi_hw_.get().cr0, cpol_val | cpha_val, SPI_SSPCR0_SPO_BITS | SPI_SSPCR0_SPH_BITS);
-}
-
-auto SpiController::set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
-{
-   auto scoped_disabler = SpiScopedDisabler{&spi_hw_.get()};
-   set_clock_unsafe_(cpol, cpha);
+      get_hw().cr0, cpol_val | cpha_val, SPI_SSPCR0_SPO_BITS | SPI_SSPCR0_SPH_BITS);
 }
 
 //
 // spi_set_baudrate
 //
 
-auto SpiController::set_baudrate_unsafe_(std::uint32_t baudrate) noexcept -> std::uint32_t
+auto SpiController::set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
 {
    auto clock_freq = clock_get_hz(clk_peri);
    auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
 
-   spi_hw_.get().cpsr = prescale;
-   write_register_masked(spi_hw_.get().cr0, scr << SPI_SSPCR0_SCR_LSB, SPI_SSPCR0_SCR_BITS);
+   get_hw().cpsr = prescale;
+   write_register_masked(get_hw().cr0, scr << SPI_SSPCR0_SCR_LSB, SPI_SSPCR0_SCR_BITS);
 
    // F_SSPCLKOUT = F_SSPCLK / (CPSDVSR × (1 + SCR))
    return clock_freq / (prescale * (1 + scr));
-}
-
-auto SpiController::set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
-{
-   auto scoped_disabler = SpiScopedDisabler{&spi_hw_.get()};
-   return set_baudrate_unsafe_(baudrate);
 }
 
 //
@@ -195,8 +133,8 @@ auto SpiController::calc_baudrate_dividers_(
 auto SpiController::baudrate() noexcept -> std::uint32_t
 {
    auto clock_freq = clock_get_hz(clk_peri);
-   auto prescale = spi_hw_.get().cpsr;
-   auto scr = (spi_hw_.get().cr1 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
+   auto prescale = get_hw().cpsr;
+   auto scr = (get_hw().cr1 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
    return clock_freq / (prescale * (1 + scr));
 }
 } // namespace picocpp

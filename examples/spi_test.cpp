@@ -17,7 +17,7 @@
 
 namespace pcp = picocpp;
 
-static auto spi_controller_0 = pcp::SpiController{spi0};
+static auto spi0_controller = pcp::SpiController{0};
 
 constinit auto spi0_tx_gpio = pcp::Gpio{PICO_DEFAULT_SPI_TX_PIN};
 constinit auto spi0_rx_gpio = pcp::Gpio{PICO_DEFAULT_SPI_RX_PIN};
@@ -39,10 +39,10 @@ auto init_spi() noexcept -> void
       .data_bits = 8};
 
    // Change settings while not enabled.
-   spi_controller_0.init(config);
-   spi_controller_0.enable_loopback();
+   spi0_controller.init(config);
+   spi0_controller.enable_loopback();
    // Must enable before use.
-   spi_controller_0.enable();
+   spi0_controller.enable();
 }
 
 static auto tx_data = std::array<std::uint8_t, 1>{0b10101010};
@@ -56,8 +56,10 @@ int main()
 
    while (true)
    {
-      auto rx_data = spi_controller_0.transfer<1>(tx_data);
+      auto rx_data = spi0_controller.transfer_n<1>(tx_data);
+      // spi0_controller.write(tx_data);
       printf("TX: %i, RX: %i\n", tx_data[0], rx_data[0]);
+      ++tx_data[0];
       sleep_ms(1000);
    }
 }
