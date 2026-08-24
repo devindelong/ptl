@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <span>
+#include <ranges>
 
 // Needs to go somewhere else.
 #define PICOCPP_TIME_CRITICAL_SECTION(cls, name)              \
@@ -34,6 +34,13 @@ template <typename T>
 concept spi_data_frame =
    std::same_as<T, std::byte> ||
    (std::unsigned_integral<T> && !std::same_as<T, bool> && (sizeof(T) >= 1 || sizeof(T) <= 2));
+
+template <typename R>
+concept spi_data_range = std::ranges::random_access_range<R> && std::ranges::sized_range<R> &&
+                         spi_data_frame<std::ranges::range_value_t<R>>;
+
+template <typename... Args>
+concept all_spi_data_range = (... && spi_data_range<Args>);
 
 enum class SpiClockPolarity : std::uint8_t
 {
@@ -62,26 +69,21 @@ class SpiController
  public:
    static constexpr auto fifo_depth = 8;
 
-   constexpr explicit SpiController(spi_inst_t* instance)
-       : instance_{instance}, spi_hw_{*spi_get_hw(instance)}
-   {
-   }
+   constexpr explicit SpiController(spi_inst_t* instance) : spi_hw_{*spi_get_hw(instance)} {}
 
    /**
-    * @brief
-    * @return
+    * @brief Initializes and configures the SPI module.
+    * @detail This must be called once after boot.
     */
-   auto init(SpiConfig const& config) -> void;
+   auto init(SpiConfig const& config = {}) -> void;
 
    /**
-    * @brief
-    * @return
+    * @brief Reconfigure the SPI module with different settings.
     */
    auto configure(SpiConfig const& config) -> void;
 
    /**
-    * @brief
-    * @return
+    * @brief Disabled the SPI module and asserts its reset state.
     */
    auto clear() noexcept -> void;
 
@@ -98,8 +100,8 @@ class SpiController
    auto disable() noexcept -> void { clear_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_SSE_BITS); }
 
    /**
-    * @brief
-    * @return
+    * @brief Checks if the SPI module is enabled.
+    * @return True if enabled, false if disabled.
     */
    [[nodiscard]] auto enabled() noexcept -> bool
    {
@@ -107,8 +109,8 @@ class SpiController
    }
 
    /**
-    * @brief
-    * @return
+    * @brief Enables RX and TX DMA.
+    * @note This is enabled after init.
     */
    auto enable_dma() noexcept -> void
    {
@@ -116,12 +118,32 @@ class SpiController
    }
 
    /**
-    * @brief
-    * @return
+    * @brief Disables RX and TX DMA.
+    * @note This is enabled after init.
     */
    auto disable_dma() noexcept -> void
    {
       clear_register_bits(spi_hw_.get().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
+   }
+
+   /**
+    * @brief Enables loopback mode.
+    * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
+    * shifter internally.
+    */
+   auto enable_loopback() noexcept -> void
+   {
+      set_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_LBM_BITS);
+   }
+
+   /**
+    * @brief Disables loopback mode.
+    * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
+    * shifter internally.
+    */
+   auto disable_loopback() noexcept -> void
+   {
+      clear_register_bits(spi_hw_.get().cr1, SPI_SSPCR1_LBM_BITS);
    }
 
    /**
@@ -308,18 +330,34 @@ class SpiController
    /**
     * @brief Simultaneously writes to and reads from the SPI device.
     * @param tx_data The data frames to write.
+    * @return An array containing the received data frames.
+    */
+   template <std::size_t N, std::ranges::input_range R>
+   auto transfer(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
+      requires spi_data_range<R>
+   {
+      assert(N == std::ranges::size(tx_data));
+
+      auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
+      transfer(tx_data, rx_data);
+      return rx_data;
+   }
+
+   /**
+    * @brief Simultaneously writes to and reads from the SPI device.
+    * @param tx_data The data frames to write.
     * @param rx_data A buffer for the received data frames.
     * @note The size of tx_data must equal the size of rx_data.
     */
-   template <spi_data_frame T>
-   PICOCPP_TIME_CRITICAL_SECTION(SpiController, transfer)
-   auto transfer(std::span<const T> tx_data, std::span<T> rx_data) noexcept -> void
+   template <std::ranges::input_range RI, std::ranges::range RO>
+   auto transfer(RI&& tx_data, RO& rx_data) noexcept -> void
+      requires all_spi_data_range<RI, RO>
    {
-      assert(tx_data.size() == rx_data.size());
+      assert(std::ranges::size(tx_data) == std::ranges::size(rx_data));
 
       auto tx_index = 0;
       auto rx_index = 0;
-      while (rx_index < rx_data.size())
+      while (rx_index < std::ranges::size(rx_data))
       {
          tx_index += rx_fifo_bounded_write_(tx_data, tx_index, rx_index) ? 1 : 0;
          rx_index += try_read(rx_data[rx_index]) ? 1 : 0;
@@ -330,11 +368,12 @@ class SpiController
     * @brief Write to the SPI device and discards received data.
     * @param tx_data The data frames to write.
     */
-   template <spi_data_frame T>
-   PICOCPP_TIME_CRITICAL_SECTION(SpiController, write)
-   auto write(std::span<const T> tx_data) noexcept -> void
+   template <std::ranges::input_range R>
+   auto write(R&& tx_data) noexcept -> void
+      requires spi_data_range<R>
    {
-      auto rx_data = detail::ConstantArray<T>{tx_data.size()};
+      using T = std::ranges::range_value_t<R>;
+      auto rx_data = detail::ConstantArray<T>{std::ranges::size(tx_data)};
       transfer(tx_data, rx_data);
    }
 
@@ -343,11 +382,12 @@ class SpiController
     * @param rx_data A buffer for the received data frames.
     * @param repeated_tx_data A TX data frame to repeatedly write.
     */
-   template <spi_data_frame T>
-   PICOCPP_TIME_CRITICAL_SECTION(SpiController, read)
-   auto read(std::span<T> rx_data, T repeated_tx_data = T{0}) noexcept -> void
+   template <std::ranges::range R>
+   auto read(R& rx_data, std::ranges::range_value_t<R> repeated_tx_data = {}) noexcept -> void
+      requires spi_data_range<R>
    {
-      auto tx_data = detail::ConstantArray<T>{rx_data.size(), repeated_tx_data};
+      using T = std::ranges::range_value_t<R>;
+      auto tx_data = detail::ConstantArray<T>{std::ranges::size(rx_data), repeated_tx_data};
       transfer(tx_data, rx_data);
    }
 
@@ -422,20 +462,20 @@ class SpiController
     * @param rx_index The current index of the RX data.
     * @return True if a TX data frame was written, false if nothing was written.
     */
-   template <spi_data_frame T>
-   auto rx_fifo_bounded_write_(
-      std::span<const T> tx_data, std::size_t tx_index, std::size_t rx_index) noexcept -> bool
+   template <std::ranges::input_range R>
+   auto rx_fifo_bounded_write_(R&& tx_data, std::size_t tx_index, std::size_t rx_index) noexcept
+      -> bool
+      requires spi_data_range<R>
    {
       // Can write/transmit if there is data to send and we are not outpacing the RX FIFO to where
       // it can overflow.
-      if (tx_index < tx_data.size() && tx_index < (fifo_depth + rx_index))
+      if (tx_index < std::ranges::size(tx_data) && tx_index < (fifo_depth + rx_index))
       {
          return try_write(tx_data[tx_index]);
       }
       return false;
    }
 
-   spi_inst_t* instance_;
    std::reference_wrapper<spi_hw_t> spi_hw_;
 };
 

@@ -79,7 +79,7 @@ auto SpiController::init(SpiConfig const& config) -> void
    deassert_reset();
    configure(config);
    enable_dma();
-   enable();
+   // enable();
 }
 
 //
