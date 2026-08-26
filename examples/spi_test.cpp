@@ -40,7 +40,7 @@ auto init_spi() noexcept -> void
 
    // Change settings while not enabled.
    spi0_controller.init(config);
-   spi0_controller.enable_loopback();
+   // spi0_controller.enable_loopback();
    // Must enable before use.
    spi0_controller.enable();
 }

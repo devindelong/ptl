@@ -12,6 +12,7 @@
 #include "picocpp/iterator/null_inserter.hpp"
 #include "picocpp/register/alias.hpp"
 
+#include "hardware/clocks.h"
 #include "hardware/resets.h"
 #include "hardware/spi.h"
 
@@ -30,26 +31,98 @@
 namespace picocpp
 {
 
+// ---------------------------------------------------------------
+// SPI baud rate divider table (clk_peri = 150 MHz)
+// ---------------------------------------------------------------
+//
+// Requested  | Prescale | Postdiv | SCR | Achieved    | Error
+// -----------|----------|---------|-----|-------------|----------
+//  10 kHz    |    60    |   250   | 249 |     10,000  |   0.00%
+//  25 kHz    |    24    |   250   | 249 |     25,000  |   0.00%
+//  50 kHz    |    12    |   250   | 249 |     50,000  |   0.00%
+// 100 kHz    |     6    |   250   | 249 |    100,000  |   0.00%
+// 250 kHz    |     4    |   150   | 149 |    250,000  |   0.00%
+// 500 kHz    |     2    |   150   | 149 |    500,000  |   0.00%
+// 750 kHz    |     2    |   100   |  99 |    750,000  |   0.00%
+//   1 MHz    |     2    |    75   | 74  |  1,000,000  |   0.00%
+//   2 MHz    |     2    |    38   | 37  |  1,973,684  |  -1.32%
+//   3 MHz    |     2    |    25   | 24  |  3,000,000  |   0.00%
+//   4 MHz    |     2    |    19   | 18  |  3,947,368  |  -1.32%
+//   5 MHz    |     2    |    15   | 14  |  5,000,000  |   0.00%
+//   6 MHz    |     2    |    13   | 12  |  5,769,230  |  -3.85%
+//   7 MHz    |     2    |    11   | 10  |  6,818,181  |  -2.60%
+//   8 MHz    |     2    |    10   |  9  |  7,500,000  |  -6.25%
+//   9 MHz    |     2    |     9   |  8  |  8,333,333  |  -7.41%
+//  10 MHz    |     2    |     8   |  7  |  9,375,000  |  -6.25%
+//  11 MHz    |     2    |     7   |  6  | 10,714,285  |  -2.60%
+//  12 MHz    |     2    |     7   |  6  | 10,714,285  | -10.71%
+//  13 MHz    |     2    |     6   |  5  | 12,500,000  |  -3.85%
+//  14 MHz    |     2    |     6   |  5  | 12,500,000  | -10.71%
+//  15 MHz    |     2    |     5   |  4  | 15,000,000  |   0.00%
+//  16 MHz    |     2    |     5   |  4  | 15,000,000  |  -6.25%
+//  17 MHz    |     2    |     5   |  4  | 15,000,000  | -11.76%
+//  18 MHz    |     2    |     5   |  4  | 15,000,000  | -16.67%
+//  19 MHz    |     2    |     4   |  3  | 18,750,000  |  -1.32%
+//  20 MHz    |     2    |     4   |  3  | 18,750,000  |  -6.25%
+//  21 MHz    |     2    |     4   |  3  | 18,750,000  | -10.71%
+//  22 MHz    |     2    |     4   |  3  | 18,750,000  | -14.77%
+//  23 MHz    |     2    |     4   |  3  | 18,750,000  | -18.48%
+//  24 MHz    |     2    |     4   |  3  | 18,750,000  | -21.88%
+//  25 MHz    |     2    |     3   |  2  | 25,000,000  |   0.00%
+// ---------------------------------------------------------------
+
+// ----------------------------------------------------------------------
+// SPI baud rate bounds by clk_peri configuration
+// ----------------------------------------------------------------------
+//
+// Configuration                              | Min baud    | Max baud
+// -------------------------------------------|-------------|------------
+// RP2040 @ 125 MHz (datasheet-nominal,       |             |
+//   SDK default)                             | 1,922 Hz    | 62.5 MHz
+// RP2040 @ 133 MHz (also-documented figure)  | 2,045 Hz    | 66.5 MHz
+// RP2040 @ 200 MHz (officially certified     |             |
+//   overclock, requires >= 1.15V regulator)  | 3,075 Hz    | 100 MHz
+// RP2350 @ 150 MHz (nominal spec,            |             |
+//   SDK default)                             | 2,306 Hz    | 75 MHz
+//
+// ----------------------------------------------------------------------
+
+/**
+ * @brief Data types supported by SPI.
+ * @detail Supports unsigned 8bit and 16bit integers and std::byte.
+ */
 template <typename T>
 concept spi_data_frame =
    std::same_as<T, std::byte> ||
    (std::unsigned_integral<T> && !std::same_as<T, bool> && (sizeof(T) >= 1 || sizeof(T) <= 2));
 
+/**
+ * @brief A rnage of @c spi_data_frame types.
+ */
 template <typename R>
 concept spi_data_range = std::ranges::range<R> && spi_data_frame<std::ranges::range_value_t<R>>;
 
+/**
+ * @brief High/low idle state of the clock.
+ */
 enum class SpiClockPolarity : std::uint8_t
 {
    idle_low = 0,
    idle_high = 1,
 };
 
+/**
+ * @brief Capture data on first or second clock edge.
+ */
 enum class SpiClockPhase : std::uint8_t
 {
    first_edge = 0,
    second_edge = 1,
 };
 
+/**
+ * @brief Convenient method for configuring the SPI module.
+ */
 struct SpiConfig
 {
    static constexpr auto default_baud_rate = std::uint32_t{1'000'000};
@@ -60,6 +133,9 @@ struct SpiConfig
    std::uint8_t data_bits{8};
 };
 
+/**
+ * @brief A C++ interface to the SPI hardware module.
+ */
 class SpiController
 {
  public:
@@ -69,7 +145,7 @@ class SpiController
     * @brief Construct from a SPI hardware index.
     * @param index The SPI index (eiher 0 or 1)
     */
-   constexpr explicit SpiController(std::size_t index) : address_{hardware_address_from(index)} {}
+   constexpr explicit SpiController(std::size_t index) : address_{hardware_address(index)} {}
 
    /**
     * @brief Gets a reference to the HW register struct.
@@ -84,17 +160,33 @@ class SpiController
     * @brief Initializes and configures the SPI module.
     * @detail This must be called once after boot.
     */
-   auto init(SpiConfig const& config = {}) -> void;
+   auto init(SpiConfig const& config = {}) -> void
+   {
+      assert_reset();
+      deassert_reset();
+      configure(config);
+      enable_dma();
+   }
 
    /**
     * @brief Reconfigure the SPI module with different settings.
     */
-   auto configure(SpiConfig const& config) -> void;
+   auto configure(SpiConfig const& config) -> void
+   {
+      set_baudrate(config.baudrate_hz);
+      set_clock(config.cpol, config.cpha);
+      set_data_bits(config.data_bits);
+   }
 
    /**
     * @brief Disabled the SPI module and asserts its reset state.
     */
-   auto clear() noexcept -> void;
+   auto clear() noexcept -> void
+   {
+      disable();
+      disable_dma();
+      assert_reset();
+   }
 
    /**
     * @brief Enables the SPI module.
@@ -166,42 +258,55 @@ class SpiController
     * @brief Gets the current baud rate.
     * @return The baud rate.
     */
-   [[nodiscard]] auto baudrate() noexcept -> std::uint32_t;
+   [[nodiscard]] auto baudrate() noexcept -> std::uint32_t
+   {
+      auto clock_freq = clock_get_hz(clk_peri);
+      auto prescale = get_hw().cpsr;
+      auto scr = (get_hw().cr1 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
+      return calc_baudrate(clock_freq, prescale, scr);
+   }
 
    /**
     * @brief Sets the data bits format.
     * @details This must be in the range [4, 16].
     * @param num_bits The number of bits per data frame.
     */
-   auto set_data_bits(std::uint8_t num_bits) noexcept -> void;
+   auto set_data_bits(std::uint8_t num_bits) noexcept -> void
+   {
+      assert(num_bits >= 4 && num_bits <= 16);
+      write_register_masked(get_hw().cr0, num_bits - 1, SPI_SSPCR0_DSS_BITS);
+   }
 
    /**
     * @brief Sets clock polarity and phase.
     * @param cpol Clock polarity.
     * @param Clock phase.
     */
-   auto set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void;
+   auto set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
+   {
+      auto cpol_val = std::to_underlying(cpol) << SPI_SSPCR0_SPO_LSB;
+      auto cpha_val = std::to_underlying(cpha) << SPI_SSPCR0_SPH_LSB;
+      write_register_masked(
+         get_hw().cr0, cpol_val | cpha_val, SPI_SSPCR0_SPO_BITS | SPI_SSPCR0_SPH_BITS);
+   }
 
    /**
     * @brief Sets the baud rate.
     *
     * The actual baud rate confifured will be less than or equal to the requested baud rate.
     *
-    * SPI baud rate bounds by clk_peri configuration
-    *
-    * Configuration                              | Min baud    | Max baud
-    * -------------------------------------------|-------------|------------
-    * RP2040 @ 125 MHz (datasheet-nominal,       |             |
-    *   SDK default)                             | 1,922 Hz    | 62.5 MHz
-    * RP2040 @ 133 MHz (also-documented figure)  | 2,045 Hz    | 66.5 MHz
-    * RP2040 @ 200 MHz (officially certified     |             |
-    *   overclock, requires >= 1.15V regulator)  | 3,075 Hz    | 100 MHz
-    * RP2350 @ 150 MHz (nominal spec,            |             |
-    *   SDK default)                             | 2,306 Hz    | 75 MHz
-    *
     * @return The actual configured baud rate.
     */
-   auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t;
+   auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
+   {
+      auto clock_freq = clock_get_hz(clk_peri);
+      auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
+
+      get_hw().cpsr = prescale;
+      write_register_masked(get_hw().cr0, scr << SPI_SSPCR0_SCR_LSB, SPI_SSPCR0_SCR_BITS);
+
+      return calc_baudrate(clock_freq, prescale, scr);
+   }
 
    /**
     * @brief Checks if the SPI hardware is busy.
@@ -349,7 +454,7 @@ class SpiController
 
       // Words written but not yet read back. Bounding this by the FIFO depth is what keeps the
       // RX FIFO from overflowing while we outpace the bus.
-      auto in_flight = std::ptrdiff_t{0};
+      auto in_flight = 0;
 
       // Drive the bus until everything is sent and nothing is still outstanding.
       while (tx_it != tx_end || in_flight > 0)
@@ -426,13 +531,18 @@ class SpiController
    }
 
  private:
+   [[nodiscard]] static constexpr auto
+   calc_baudrate(std::uint32_t clock_freq, std::uint32_t prescale, std::uint32_t scr) noexcept
+      -> std::uint32_t
+   {
+      return clock_freq / (prescale * (1 + scr));
+   }
    /**
     * @brief Gets the register address for SPI0 or SPI1.
     * @param index The SPI index (0 or 1)
     * @return The SPI register address.
     */
-   [[nodiscard]] static constexpr auto hardware_address_from(std::size_t index) noexcept
-      -> std::uint32_t
+   [[nodiscard]] static constexpr auto hardware_address(std::size_t index) noexcept -> std::uint32_t
    {
       assert(index == 0 || index == 1);
       return index == 0 ? SPI0_BASE : SPI1_BASE;
@@ -446,16 +556,6 @@ class SpiController
       assert(address_ == SPI0_BASE || address_ == SPI1_BASE);
       return static_cast<std::uint32_t>(address_ == SPI0_BASE ? RESET_SPI0 : RESET_SPI1);
    }
-
-   /**
-    * @brief Calculates clock dividers for the desired baud rate.
-    *
-    * The resulting baud rate will be less than or equal to the requested baud rate.
-    *
-    * @return A pair of clock dividers [prescale, scr].
-    */
-   auto calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
-      -> std::pair<std::uint32_t, std::uint32_t>;
 
    /**
     * @brief Converts a data frame to a register value.
@@ -483,7 +583,21 @@ class SpiController
       return static_cast<T>(reg);
    }
 
+   /**
+    * @brief Calculates clock dividers for the desired baud rate.
+    *
+    * The resulting baud rate will be less than or equal to the requested baud rate.
+    *
+    * @return A pair of clock dividers [prescale, scr].
+    */
+   [[nodiscard]] auto
+   calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
+      -> std::pair<std::uint32_t, std::uint32_t>;
+
    std::uint32_t address_;
 };
+
+inline constinit auto spi0_controller = SpiController{0};
+inline constinit auto spi1_controller = SpiController{1};
 
 } // namespace picocpp
