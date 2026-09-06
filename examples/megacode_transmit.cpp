@@ -26,8 +26,6 @@ int main()
    while (true)
    {
       transmitter.transmit(my_code);
-      sleep_ms(10);
-      transmitter.transmit(my_code);
       sleep_ms(1000);
    }
 }

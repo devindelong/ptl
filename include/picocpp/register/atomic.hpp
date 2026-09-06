@@ -15,6 +15,9 @@
 
 namespace picocpp
 {
+// Needs to go somewhere else.
+#define PICOCPP_TIME_CRITICAL_SECTION(cls, name)              \
+   [[gnu::section(".time_critical.picocpp_" #cls "_" #name)]]
 
 namespace detail
 {
@@ -25,9 +28,9 @@ namespace detail
 enum class RegisterAlias : std::uint32_t
 {
    normal = 0x0,
-   rmw_bitwise_xor = 0x1,
-   rmw_bitwise_set = 0x2,
-   rmw_bitwise_clear = 0x3,
+   atomic_bitwise_xor = 0x1,
+   atomic_bitwise_set = 0x2,
+   atomic_bitwise_clear = 0x3,
 };
 
 inline constexpr auto register_alias_shift = std::uint32_t{12};
@@ -39,9 +42,9 @@ inline constexpr auto register_alias_shift = std::uint32_t{12};
 }
 
 static_assert(register_alias_offset(RegisterAlias::normal) == 0x0000u);
-static_assert(register_alias_offset(RegisterAlias::rmw_bitwise_xor) == 0x1000u);
-static_assert(register_alias_offset(RegisterAlias::rmw_bitwise_set) == 0x2000u);
-static_assert(register_alias_offset(RegisterAlias::rmw_bitwise_clear) == 0x3000u);
+static_assert(register_alias_offset(RegisterAlias::atomic_bitwise_xor) == 0x1000u);
+static_assert(register_alias_offset(RegisterAlias::atomic_bitwise_set) == 0x2000u);
+static_assert(register_alias_offset(RegisterAlias::atomic_bitwise_clear) == 0x3000u);
 
 template <typename T>
 [[nodiscard]] auto register_alias_ptr(volatile T& reg, RegisterAlias alias) noexcept -> volatile T*
@@ -52,28 +55,28 @@ template <typename T>
 } // namespace detail
 
 template <typename T>
-auto xor_register_bits(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
+auto atomic_register_xor(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
 {
-   *register_alias_ptr(reg, detail::RegisterAlias::rmw_bitwise_xor) = mask;
+   *register_alias_ptr(reg, detail::RegisterAlias::atomic_bitwise_xor) = mask;
 }
 
 template <typename T>
-auto set_register_bits(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
+auto atomic_register_set(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
 {
-   *register_alias_ptr(reg, detail::RegisterAlias::rmw_bitwise_set) = mask;
+   *register_alias_ptr(reg, detail::RegisterAlias::atomic_bitwise_set) = mask;
 }
 
 template <typename T>
-auto clear_register_bits(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
+auto atomic_register_clear(volatile T& reg, std::type_identity_t<T> mask) noexcept -> void
 {
-   *register_alias_ptr(reg, detail::RegisterAlias::rmw_bitwise_clear) = mask;
+   *register_alias_ptr(reg, detail::RegisterAlias::atomic_bitwise_clear) = mask;
 }
 
 template <typename T>
 auto write_register_masked(
    volatile T& reg, std::type_identity_t<T> value, std::type_identity_t<T> mask) noexcept -> void
 {
-   xor_register_bits(reg, static_cast<T>((reg ^ value) & mask));
+   atomic_register_xor(reg, static_cast<T>((reg ^ value) & mask));
 }
 
 } // namespace picocpp

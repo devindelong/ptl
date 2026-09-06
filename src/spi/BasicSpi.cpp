@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/Spi.hpp"
+#include "picocpp/spi/BasicSpi.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -26,8 +26,7 @@ constexpr auto POSTDIV_MAX = SCR_MAX + 1;
 namespace picocpp
 {
 
-auto SpiController::calc_baudrate_dividers_(
-   std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
+auto BasicSpi::calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
    -> std::pair<std::uint32_t, std::uint32_t>
 {
    assert((baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= freq_in / 2u));

@@ -12,6 +12,8 @@
 #include <cassert>
 #include <cstdint>
 
+#include <ranges>
+
 namespace picocpp
 {
 class MegacodeTransmitter
@@ -37,7 +39,7 @@ class MegacodeTransmitter
     * @param pin_number Mapped pin to the PIO.
     */
    MegacodeTransmitter(PIO pio, std::uint32_t state_machine, std::uint32_t pin_number)
-       : pio_{pio}, state_machine_{state_machine}, pin_number_(pin_number)
+       : pio_{pio}, state_machine_{state_machine}, pin_number_{pin_number}
    {
       // Load the program into PIO memory
       auto offset = pio_add_program(pio, &megacode_tx_program);
@@ -81,9 +83,13 @@ class MegacodeTransmitter
     */
    auto transmit(std::uint32_t code) noexcept -> void
    {
-      // Shift by 8 bits so that the lower 24 bits become the upper 24 bits for the PIO program.
-      // This saves one instruction by not discarding 8 bits in the PIO program.
-      pio_sm_put_blocking(pio_, state_machine_, code << 8);
+      // Repeat the code 8 times.
+      for (auto _ : std::views::iota(0, 8))
+      {
+         // Shift by 8 bits so that the lower 24 bits become the upper 24 bits for the PIO program.
+         // This saves one instruction by not discarding 8 bits in the PIO program.
+         pio_sm_put_blocking(pio_, state_machine_, code << 8);
+      }
    }
 
    /**

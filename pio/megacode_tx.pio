@@ -22,24 +22,24 @@
 .side_set 1
 
 .wrap_target
-    pull block          side 0 [15] ; Wait for data (8.0ms, 16 cycles)
-    nop side 0 [15]
+    pull block          side 0 [15] ; Wait for data (4.0ms, 16 cycles)
+    nop                 side 0 [15] ; Extra delay (4.0ms, 16 cycles)
 
-bit_loop:                           ; Process bits (1.0ms, 4 cycles)
-    out x, 1            side 0 [0]  ; Get next bit (0.5ms 1 cycle)
-    jmp !x, bit0        side 0 [0]  ; Jump if 0, otherwise fall through to bit 1 (1 cycle)
+bit_loop:                           ; Process bits (1.0ms, 8 cycles)
+    out x, 1            side 0 [1]  ; Get next bit (0.5ms 2 cycles)
+    jmp !x, bit0        side 0 [1]  ; Jump if 0, otherwise fall through to bit 1 (2 cycle)
 
 bit1:                               ; Transmit binary 1
-    nop                 side 0 [5]  ; 3.0ms low  (6 cycles)
-    nop                 side 1 [1]  ; 1.0ms high (2 cycles)
-    jmp next_bit        side 0 [0]  ; 0.5ms low (1 cycle)
+    nop                 side 0 [11] ; 3.0ms low  (12 cycles)
+    nop                 side 1 [3]  ; 1.0ms high (4 cycles)
+    jmp next_bit        side 0 [1]  ; 0.5ms low (2 cycles)
 
 bit0:                               ; Transmit binary 0
-    nop                 side 1 [1]  ; 1ms high (4 cycles)
-    nop                 side 0 [6]  ; 3.5ms low (7 cycles)
+    nop                 side 1 [3]  ; 1.0ms high (4 cycles)
+    nop                 side 0 [13] ; 3.5ms low (14 cycles)
 
 next_bit:                           ; Get the next bit
-    jmp !osre, bit_loop side 0 [0]  ; 0.5ms (1 cycle)
+    jmp !osre, bit_loop side 0 [1]  ; 0.5ms (2 cycles)
 .wrap
 
 % c-sdk {
@@ -61,12 +61,13 @@ static inline void megacode_tx_program_init(PIO pio, uint sm, uint offset, uint 
   // Configure clock divider for 1kHz PIO clock (1ms per cycle)
   // This allows us to use simple delay values without splitting
   // System clock / 1000 = desired divider
-  float div = (float)clock_get_hz(clk_sys) / 2000.0f;
+  float div = (float)clock_get_hz(clk_sys) / 4000.0f;
   sm_config_set_clkdiv(&c, div);
 
   // Shift out MSB first, autopull at 24 bits
   // This ensures OSR is refilled after exactly 24 bits are shifted out
-  sm_config_set_out_shift(&c, false, true, 24);
+  sm_config_set_out_shift(&c, false, false, 24);
+  sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
 
   // Initialize state machine
   pio_sm_init(pio, sm, offset, &c);
