@@ -274,7 +274,7 @@ class BasicSpi
     * @param value The data frame to write.
     */
    template <spi_data_frame T>
-   auto write(T value) noexcept -> void
+   auto write_raw(T value) noexcept -> void
    {
       hw().dr = to_register_(value);
    }
@@ -284,7 +284,7 @@ class BasicSpi
     * @return The data frame read from the register.
     */
    template <spi_data_frame T>
-   auto read() noexcept -> T
+   auto read_raw() noexcept -> T
    {
       return from_register_<T>(hw().dr);
    }
@@ -302,7 +302,7 @@ class BasicSpi
    {
       if (not transmit_buffer_full())
       {
-         write(value);
+         write_raw(value);
          return true;
       }
       return false;
@@ -321,7 +321,7 @@ class BasicSpi
    {
       if (not receive_buffer_empty())
       {
-         out = read<T>();
+         out = read_raw<T>();
          return true;
       }
       return false;
@@ -339,9 +339,57 @@ class BasicSpi
    {
       if (not receive_buffer_empty())
       {
-         return read<T>();
+         return read_raw<T>();
       }
       return {};
+   }
+
+   /**
+    * @brief Transfers a single data frame.
+    * @param tx_value The dataframe to transmit.
+    * @param rx_value The dataframe to receive.
+    */
+   template <spi_data_frame T>
+   auto transfer(T tx_value, T& rx_value) noexcept -> void
+   {
+      while (not try_write(tx_value))
+         ;
+      while (not try_read(rx_value))
+         ;
+   }
+
+   /**
+    * @brief Transfers a single data frame.
+    * @param tx_value The dataframe to transmit.
+    * @return The received dataframe.
+    */
+   template <spi_data_frame T>
+   [[nodiscard]] auto transfer(T tx_value) noexcept -> T
+   {
+      auto rx_value = T{};
+      transfer(tx_value, rx_value);
+      return rx_value;
+   }
+
+   /**
+    * @brief Writes a single data frame.
+    * @param value The dataframe to transmit.
+    */
+   template <spi_data_frame T>
+   auto write(T value) noexcept -> void
+   {
+      std::ignore = transfer(value);
+   }
+
+   /**
+    * @brief Reads a single data frame.
+    * @param dummy_tx_value The dummy dataframe to transmit in order to receive.
+    * @return The received dataframe.
+    */
+   template <spi_data_frame T>
+   [[nodiscard]] auto read(T dummy_tx_value) noexcept -> T
+   {
+      return transfer(dummy_tx_value);
    }
 
    /**
