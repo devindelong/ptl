@@ -70,7 +70,7 @@ enum class SpiMode : std::uint8_t
  */
 class BasicSpi
 {
- public:
+public:
    static constexpr auto fifo_depth = 8;
 
    /**
@@ -484,7 +484,7 @@ class BasicSpi
       return result;
    }
 
- private:
+private:
    [[nodiscard]] static constexpr auto
    calc_baudrate(std::uint32_t clock_freq, std::uint32_t prescale, std::uint32_t scr) noexcept
       -> std::uint32_t

@@ -14,6 +14,8 @@
 #include <pico/stdlib.h>
 #include <pico/time.h>
 
+#include "picocpp/gpio/GpioCoprocessor.hpp"
+
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 

@@ -17,7 +17,7 @@ CompileFlags:
   CompilationDatabase: build
   Add:
     - --target=arm-none-eabi
-    - -mcpu=cortex-m0plus
+    - -mcpu=cortex-m33
     - -mthumb
     - -stdlib=libstdc++
 $(echo "$INCLUDE_PATHS" | sed 's/^/    - /')
