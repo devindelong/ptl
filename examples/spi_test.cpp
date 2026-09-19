@@ -8,13 +8,13 @@
  */
 
 #include "picocpp/Gpio.hpp"
+#include "picocpp/gpio/ScopedGpio.hpp"
+
 #include "picocpp/spi/Spi.hpp"
 
 #include <boards/sparkfun_thingplus_rp2350.h>
 #include <pico/stdlib.h>
 #include <pico/time.h>
-
-#include "picocpp/gpio/GpioCoprocessor.hpp"
 
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
@@ -64,10 +64,11 @@ static void rfm95_reset()
 
 static uint8_t rfm95_read_register(std::uint8_t addr)
 {
-   spi0_cs_pin.set_output_low();
+   auto scoped_gpio = picocpp::ScopedGpio{spi0_cs_pin, picocpp::GpioOutput::Low};
+   // spi0_cs_pin.set_output_low();
    picocpp::spi_controller_0.write(addr);
    auto val = picocpp::spi_controller_0.read(std::uint8_t{0x00});
-   spi0_cs_pin.set_output_high();
+   // spi0_cs_pin.set_output_high();
 
    return val;
 }

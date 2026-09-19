@@ -93,6 +93,11 @@ enum class GpioOutput : bool
    High = true
 };
 
+constexpr auto operator!(GpioOutput val) noexcept -> GpioOutput
+{
+   return static_cast<GpioOutput>(!std::to_underlying(val));
+}
+
 enum class GpioOverride : std::uint32_t
 {
    Normal = GPIO_OVERRIDE_NORMAL,
@@ -140,7 +145,7 @@ class Gpio
 
    using IrqHandler = std::function<void(std::size_t, GpioIrqLevel)>;
 
- public:
+public:
    using Direction = GpioDirection;
    using Output = GpioOutput;
    using Function = GpioFunction;
@@ -552,7 +557,7 @@ class Gpio
     */
    auto operator<=>(Gpio const& rhs) const = default;
 
- private:
+private:
    // ---------------------------------------------------------------------------
    // Private member functions
    // ---------------------------------------------------------------------------

@@ -13,11 +13,17 @@
 #include <cassert>
 #include <cstddef>
 #include <cstring>
+#include <limits>
 #include <span>
 #include <type_traits>
 
 namespace picocpp
 {
+
+template <typename T>
+concept byte_representable =
+   (std::unsigned_integral<T> && sizeof(T) == std::numeric_limits<unsigned char>::digits) ||
+   std::same_as<T, std::byte>;
 
 template <typename T>
 concept integral_or_enum = std::integral<T> or std::is_enum_v<T>;

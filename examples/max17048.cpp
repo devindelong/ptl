@@ -17,11 +17,7 @@
 #include "picocpp/i2c/Controller.hpp"
 #include "picocpp/i2c/devices/Max17048.hpp"
 
-constexpr auto TIME_ON = 100;
-constexpr auto TIME_OFF_SHORT = 250;
-constexpr auto TIME_OFF_LONG = 550;
-
-constinit auto HEARTBEAT_LED_PIN = picocpp::Gpio{PICO_DEFAULT_LED_PIN};
+constexpr auto TIME_DELAY_MS = 1000;
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
@@ -31,11 +27,6 @@ auto& i2c_bus = picocpp::i2c::controller_1;
 
 void init_pins()
 {
-   // Heartbeat LED.
-   HEARTBEAT_LED_PIN.init();
-   HEARTBEAT_LED_PIN.set_direction(picocpp::GpioDirection::Out);
-
-   // Temp i2c.
    I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
    I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
 }
@@ -50,18 +41,6 @@ int main()
 
    while (true)
    {
-      HEARTBEAT_LED_PIN.set_output_low();
-      sleep_ms(TIME_OFF_SHORT);
-
-      HEARTBEAT_LED_PIN.set_output_high();
-      sleep_ms(TIME_ON);
-
-      HEARTBEAT_LED_PIN.set_output_low();
-      sleep_ms(TIME_OFF_LONG);
-
-      HEARTBEAT_LED_PIN.set_output_high();
-      sleep_ms(TIME_ON);
-
       if (auto version = battery_monitor.read_version())
       {
          printf("Version: 0x%02X\n", version.value());
@@ -107,5 +86,7 @@ int main()
       {
          printf("CRATE: %f\n", crate.value());
       }
+
+      sleep_ms(TIME_DELAY_MS);
    }
 }

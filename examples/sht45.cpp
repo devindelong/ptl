@@ -7,39 +7,28 @@
  * @author Devin DeLong
  */
 
-#include <hardware/clocks.h>
-#include <hardware/gpio.h>
-#include <hardware/i2c.h>
-#include <pico/error.h>
-#include <pico/stdlib.h>
-
+#include "picocpp/i2c/devices/Sht45.hpp"
 #include "picocpp/Gpio.hpp"
 #include "picocpp/i2c/Controller.hpp"
-#include "picocpp/i2c/devices/Sht45.hpp"
 
-constexpr auto TIME_ON = 100;
-constexpr auto TIME_OFF_SHORT = 250;
-constexpr auto TIME_OFF_LONG = 550;
+#include <pico/stdlib.h>
 
-constinit auto HEARTBEAT_LED_PIN = picocpp::Gpio{PICO_DEFAULT_LED_PIN};
+constexpr auto TIME_MEASURE_MS = 20;
+constexpr auto TIME_DELAY_MS = 1000;
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
 constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
 constinit auto I2C_SCL_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
 
-auto& temp_i2c = picocpp::i2c::controller_0;
+auto temp_i2c = picocpp::i2c::controller_0;
 
 void init_pins()
 {
-   // Heartbeat LED.
-   HEARTBEAT_LED_PIN.init();
-   HEARTBEAT_LED_PIN.set_direction(picocpp::GpioDirection::Out);
-
-   // Temp i2c.
    I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
    I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
 }
 
+static bool state = false;
 int main()
 {
    stdio_init_all();
@@ -51,17 +40,7 @@ int main()
    while (true)
    {
       sht45.measure();
-      HEARTBEAT_LED_PIN.set_output_low();
-      sleep_ms(TIME_OFF_SHORT);
-
-      HEARTBEAT_LED_PIN.set_output_high();
-      sleep_ms(TIME_ON);
-
-      HEARTBEAT_LED_PIN.set_output_low();
-      sleep_ms(TIME_OFF_LONG);
-
-      HEARTBEAT_LED_PIN.set_output_high();
-      sleep_ms(TIME_ON);
+      sleep_ms(TIME_MEASURE_MS);
 
       if (auto measurement = sht45.read())
       {
@@ -72,5 +51,6 @@ int main()
       {
          printf("Could not read from SHT45 \n");
       }
+      sleep_ms(TIME_DELAY_MS);
    }
 }

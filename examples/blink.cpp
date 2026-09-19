@@ -15,42 +15,29 @@ constexpr auto TIME_ON = 100;
 constexpr auto TIME_OFF_SHORT = 250;
 constexpr auto TIME_OFF_LONG = 550;
 
-constexpr auto LED_PIN = PICO_DEFAULT_LED_PIN;
-constexpr auto TX_PIN = 22;
-
 int main()
 {
-
    stdio_init_all();
 
-#ifndef PICO_DEFAULT_LED_PIN
-#   warning blink example requires a board with a regular LED
-#else
-
-   gpio_init(LED_PIN);
-   gpio_set_dir(LED_PIN, GPIO_OUT);
-   gpio_init(TX_PIN);
-   gpio_set_dir(TX_PIN, GPIO_OUT);
+#ifdef PICO_DEFAULT_LED_PIN
+   gpio_init(PICO_DEFAULT_LED_PIN);
+   gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 
    while (true)
    {
-      gpio_put(LED_PIN, 1);
-      gpio_put(TX_PIN, 1);
-      sleep_ms(TIME_ON);
-
-      gpio_put(LED_PIN, 0);
-      gpio_put(TX_PIN, 0);
+      gpio_put(PICO_DEFAULT_LED_PIN, 1);
       sleep_ms(TIME_OFF_SHORT);
 
-      gpio_put(LED_PIN, 1);
-      gpio_put(TX_PIN, 1);
-      sleep_ms(TIME_ON);
+      gpio_put(PICO_DEFAULT_LED_PIN, 0);
+      sleep_ms(TIME_OFF_SHORT);
 
-      gpio_put(LED_PIN, 0);
-      gpio_put(TX_PIN, 0);
-      sleep_ms(TIME_OFF_LONG);
+      gpio_put(PICO_DEFAULT_LED_PIN, 1);
+      sleep_ms(TIME_OFF_SHORT);
 
-      printf("Hello World! \n");
+      gpio_put(PICO_DEFAULT_LED_PIN, 0);
    }
-#endif
+#else
+   printf("Cannot run blink program. \n");
+   printf("PICO_DEFAULT_LED_PIN is not defined! \n");
+#endif // PICO_DEFAULT_LED_PIN
 }
