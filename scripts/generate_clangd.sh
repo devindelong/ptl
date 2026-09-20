@@ -14,10 +14,10 @@ INCLUDE_PATHS=$($CXX -x c++ -E -v - < /dev/null 2>&1 \
 # Write the .clangd file
 cat > "$CLANGD_FILE" <<EOF
 CompileFlags:
-  CompilationDatabase: build/release
+  CompilationDatabase: build
   Add:
     - --target=arm-none-eabi
-    - -mcpu=cortex-m0plus
+    - -mcpu=cortex-m33
     - -mthumb
     - -stdlib=libstdc++
 $(echo "$INCLUDE_PATHS" | sed 's/^/    - /')

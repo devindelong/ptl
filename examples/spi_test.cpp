@@ -64,7 +64,7 @@ static void rfm95_reset()
 
 static uint8_t rfm95_read_register(std::uint8_t addr)
 {
-   auto scoped_gpio = picocpp::ScopedGpio{spi0_cs_pin, picocpp::GpioOutput::Low};
+   auto scoped_gpio = picocpp::ScopedGpio<12>{};
    // spi0_cs_pin.set_output_low();
    picocpp::spi_controller_0.write(addr);
    auto val = picocpp::spi_controller_0.read(std::uint8_t{0x00});

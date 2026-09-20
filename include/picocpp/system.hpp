@@ -11,6 +11,14 @@
 
 #include "hardware/platform_defs.h"
 
+#if defined(__ARM_FEATURE_COPROC)
+#   if (__ARM_FEATURE_COPROC & 0x1) && (__ARM_FEATURE_COPROC & 0x4)
+#      define PICOCPP_HAVE_GPIO_COPROCESSOR 1
+#   else
+#      define PICOCPP_HAVE_GPIO_COPROCESSOR 0
+#   endif
+#endif // __ARM_FEATURE_COPROC
+
 namespace picocpp::system
 {
 

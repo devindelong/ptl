@@ -8,23 +8,20 @@
  */
 #pragma once
 
-#include "picocpp/Gpio.hpp"
+#include "picocpp/gpio/GpioGroup.hpp"
 
 #include <hardware/gpio.h>
 
 namespace picocpp
 {
 
-// This implementation will change
+template <std::uint8_t... Gpios>
 class ScopedGpio
 {
 public:
-   [[nodiscard]] explicit ScopedGpio(Gpio gpio, GpioOutput value) : gpio_{gpio}, value_{value}
-   {
-      gpio_.set_output(value_);
-   }
+   [[nodiscard]] explicit ScopedGpio() { gpio_group_.toggle_output(); }
 
-   ~ScopedGpio() noexcept { gpio_.set_output(!value_); }
+   ~ScopedGpio() noexcept { gpio_group_.toggle_output(); }
 
    // Disable copy and move constructors.
    ScopedGpio(const ScopedGpio&) = delete;
@@ -33,7 +30,6 @@ public:
    ScopedGpio& operator=(ScopedGpio&&) = delete;
 
 private:
-   Gpio gpio_;
-   GpioOutput value_;
+   GpioGroup<Gpios...> gpio_group_;
 };
 } // namespace picocpp

@@ -130,9 +130,10 @@ template <typename T>
 template <std::integral T, std::integral S>
 [[nodiscard]] constexpr auto shl(T x, S s) noexcept -> T
 {
-   static constexpr auto width =
-      static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
-   return s < width ? static_cast<T>(x << s) : T{0};
+   // static constexpr auto width =
+   //    static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
+   // return s < width ? static_cast<T>(x << s) : T{0};
+   return x << s;
 }
 
 /**
@@ -155,9 +156,10 @@ template <std::integral T, std::integral S>
 template <std::integral T, std::integral S>
 [[nodiscard]] constexpr auto shr(T x, S s) noexcept -> T
 {
-   static constexpr auto width =
-      static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
-   return s < width ? static_cast<T>(x >> s) : static_cast<T>(x < 0 ? -1 : 0);
+   // static constexpr auto width =
+   //    static_cast<S>(std::numeric_limits<std::make_unsigned_t<T>>::digits);
+   // return s < width ? static_cast<T>(x >> s) : static_cast<T>(x < 0 ? -1 : 0);
+   return x >> s;
 }
 
 /**
