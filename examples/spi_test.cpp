@@ -8,7 +8,7 @@
  */
 
 #include "picocpp/Gpio.hpp"
-#include "picocpp/gpio/ScopedGpio.hpp"
+#include "picocpp/gpio/scoped_gpio.hpp"
 
 #include "picocpp/spi/Spi.hpp"
 

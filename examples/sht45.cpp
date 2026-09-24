@@ -14,7 +14,9 @@
 #include <pico/stdlib.h>
 
 // #include "pico/cyw43_arch.h"
-#include "picocpp/gpio/GpioGroup.hpp"
+#include "picocpp/gpio/basic_gpio.hpp"
+#include "picocpp/gpio/gpio_group.hpp"
+#include "picocpp/register/atomic.hpp"
 
 constexpr auto TIME_MEASURE_MS = 20;
 constexpr auto TIME_DELAY_MS = 1000;
@@ -72,7 +74,7 @@ int main()
       LED_GROUP_A.toggle_output();
       LED_GROUP_B.toggle_output();
       auto x = LED_GROUP_A.read_output();
-      auto pins = LED_GROUP_A.pins();
+      auto pins = LED_GROUP_A.indices();
       printf("LED_GROUP_A output: %i, %i \n", x[0], x[1]);
       printf("LED_GROUP_A pins: %i, %i \n", pins[0], pins[1]);
    }

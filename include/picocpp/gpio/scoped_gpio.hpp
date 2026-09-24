@@ -8,14 +8,15 @@
  */
 #pragma once
 
-#include "picocpp/gpio/GpioGroup.hpp"
+#include "picocpp/gpio/gpio_group.hpp"
+#include "picocpp/gpio/gpio_traits.hpp"
 
 #include <hardware/gpio.h>
 
 namespace picocpp
 {
 
-template <std::uint8_t... Gpios>
+template <GpioIndex... Gpios>
 class ScopedGpio
 {
 public:
@@ -30,6 +31,6 @@ public:
    ScopedGpio& operator=(ScopedGpio&&) = delete;
 
 private:
-   GpioGroup<Gpios...> gpio_group_;
+   [[no_unique_address]] GpioGroup<Gpios...> gpio_group_;
 };
 } // namespace picocpp

@@ -1,0 +1,303 @@
+/**
+ * @copyright Copyright (c) 2026, Devin DeLong. All rights reserved.
+ *
+ * @license This code is distributed under the BSD 3-Clause License.
+ *          See the LICENSE file for the full text of the license.
+ *
+ * @author Devin DeLong
+ */
+#pragma once
+
+#include "picocpp/bit.hpp"
+#include "picocpp/gpio/constants.hpp"
+#include "picocpp/gpio/gpio_traits.hpp"
+#include "picocpp/register/atomic.hpp"
+#include "picocpp/system.hpp"
+
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+#   include "picocpp/gpio/gpio_coprocessor.hpp"
+#endif
+
+#include <hardware/regs/addressmap.h>
+#include <hardware/structs/padsbank0.h>
+#include <hardware/structs/sio.h>
+
+#include <cstdint>
+#include <utility>
+
+namespace picocpp
+{
+
+[[nodiscard]] constexpr auto to_bit(bool value) noexcept -> std::uint32_t
+{
+   return value ? 1u : 0u;
+}
+
+enum class gpio_direction : bool
+{
+   input = false,
+   output = true
+};
+
+enum class gpio_output : bool
+{
+   low = 0,
+   high = 1
+};
+
+template <GpioIndex Index>
+   requires valid_gpio_index<Index>
+class BasicGpio
+{
+
+   using gpio_coprocessor_type = GpioProcessor::Bit;
+
+public:
+   [[nodiscard]] static consteval auto mask() noexcept { return GpioTraits<Index>::bit_mask; }
+   [[nodiscard]] static constexpr auto index() noexcept { return Index; }
+
+   // ------------------------------------------------------------------------------------
+   // Direction (Input/Output)
+   // ------------------------------------------------------------------------------------
+
+   static auto put_direction(gpio_direction direction) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::put_output_enable(
+         to_coprocessor_(Index), std::to_underlying(direction));
+#else
+      switch (direction)
+      {
+      case gpio_direction::input:
+         return write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
+      case gpio_direction::output:
+         return write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
+      }
+
+#endif
+   }
+
+   static auto set_direction_output() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::set_output_enable(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
+#endif
+   }
+
+   static auto set_direction_input() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::clear_output_enable(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
+#endif
+   }
+   static auto toggle_direction() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::toggle_output_enable(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_oe_togl, sio_hw->gpio_hi_oe_togl);
+#endif
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Output
+   // ------------------------------------------------------------------------------------
+
+   static auto put_output(gpio_output level) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::put_output(to_coprocessor_(Index), std::to_underlying(level));
+#else
+      switch (level)
+      {
+      case gpio_output::low:
+         return write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
+      case gpio_output::high:
+         return write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
+      }
+#endif
+   }
+
+   static auto output_high() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::set_output(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
+#endif
+   }
+
+   static auto output_low() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::clear_output(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
+#endif
+   }
+
+   static auto toggle_output() noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::toggle_output(to_coprocessor_(Index));
+#else
+      write_registers_(sio_hw->gpio_togl, sio_hw->gpio_hi_togl);
+#endif
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Conditional direction
+   // ------------------------------------------------------------------------------------
+
+   static auto set_direction_output_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::set_output_enable_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
+      }
+#endif
+   }
+
+   static auto set_direction_input_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::clear_output_enable_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
+      }
+#endif
+   }
+   static auto toggle_direction_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::toggle_output_enable_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_oe_togl, sio_hw->gpio_hi_oe_togl);
+      }
+#endif
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Conditional Output
+   // ------------------------------------------------------------------------------------
+
+   static auto output_high_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::set_output_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
+      }
+#endif
+   }
+
+   static auto output_low_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::clear_output_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
+      }
+#endif
+   }
+
+   static auto toggle_output_if(bool cond) noexcept -> void
+   {
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
+      gpio_coprocessor_type::toggle_output_if(to_coprocessor_(Index), cond);
+#else
+      if (cond)
+      {
+         write_registers_(sio_hw->gpio_togl, sio_hw->gpio_hi_togl);
+      }
+#endif
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Reads
+   // ------------------------------------------------------------------------------------
+
+   [[nodiscard]] static auto read_input() noexcept -> bool
+   {
+      return read_registers_(sio_hw->gpio_in, sio_hw->gpio_hi_in);
+   }
+
+   [[nodiscard]] static auto read_output() noexcept -> bool
+   {
+      return read_registers_(sio_hw->gpio_out, sio_hw->gpio_hi_out);
+   }
+
+   [[nodiscard]] static auto read_direction() noexcept -> bool
+   {
+      return read_registers_(sio_hw->gpio_oe, sio_hw->gpio_hi_oe);
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Pads
+   // ------------------------------------------------------------------------------------
+
+   [[nodiscard]] static auto is_pulled_up() noexcept -> bool
+   {
+      return (pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_PUE_BITS) != 0;
+   }
+
+   [[nodiscard]] static auto is_pulled_down() noexcept -> bool
+   {
+      return (pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_PDE_BITS) != 0;
+   }
+
+   auto set_pulls(bool up, bool down) noexcept -> void
+   {
+      write_register_masked(
+         pads_bank0_hw->io[Index],
+         (to_bit(up) << PADS_BANK0_GPIO0_PUE_LSB) | (to_bit(down) << PADS_BANK0_GPIO0_PDE_LSB),
+         PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
+   }
+
+private:
+   [[nodiscard]] static auto read_registers_(io_ro_32& low_reg, io_ro_32& high_reg) noexcept -> bool
+   {
+      if constexpr (GpioTraits<Index>::in_low_register)
+      {
+         return static_cast<bool>(low_reg & GpioTraits<Index>::bit_mask);
+      }
+      else // in high register
+      {
+         return static_cast<bool>(high_reg & GpioTraits<Index>::bit_mask);
+      }
+   }
+
+   static auto write_registers_(io_rw_32& low_reg, io_rw_32& high_reg) noexcept -> void
+   {
+      if constexpr (GpioTraits<Index>::in_low_register)
+      {
+         low_reg = GpioTraits<Index>::bit_mask;
+      }
+      else
+      {
+         high_reg = GpioTraits<Index>::bit_mask;
+      }
+   }
+
+   [[nodiscard]] static constexpr auto to_coprocessor_(GpioIndex bit_index) noexcept
+      -> std::uint32_t
+   {
+      return static_cast<std::uint32_t>(bit_index);
+   }
+};
+} // namespace picocpp

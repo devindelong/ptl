@@ -13,7 +13,7 @@
 #include <cstdint>
 
 #if !PICOCPP_HAVE_GPIO_COPROCESSOR
-#   error "GPIO coprocessor path requires __ARM_FEATURE_COPROC"
+#   error "GPIO coprocessor requires __ARM_FEATURE_COPROC"
 #else
 #   include <arm_acle.h>
 #endif
@@ -822,7 +822,7 @@ public:
       }
 
       [[gnu::always_inline]]
-      static auto cear_output_enable(std::uint32_t bit) noexcept -> void
+      static auto clear_output_enable(std::uint32_t bit) noexcept -> void
       {
          // asm("mcr p0, #7, %0, c0, c4" : : "r"(bit));
          __arm_mcr(0, 7, bit, 0, 4, 0); // coproc, opc1, value, CRn, CRm, opc2
