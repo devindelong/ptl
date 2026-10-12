@@ -29,18 +29,39 @@
 namespace picocpp
 {
 
+/**
+ * @brief Direction of a GPIO under SIO control.
+ */
 enum class gpio_direction : bool
 {
-   input = false,
-   output = true
+   input = false, ///< Output driver off; the pin can be read
+   output = true  ///< Output driver on; the pin drives the output level
 };
 
+/**
+ * @brief Output level of a GPIO under SIO control.
+ */
 enum class gpio_output : bool
 {
-   low = 0,
-   high = 1
+   low = 0, ///< Drive low
+   high = 1 ///< Drive high
 };
 
+/**
+ * @brief Compile-time interface to a single bank 0 GPIO.
+ *
+ * All members are static. The GPIO number is part of the type, so register addresses and masks
+ * are resolved at compile time and most operations compile to one or two instructions.
+ *
+ * Direction and output level use the GPIO coprocessor on RP2350 and the SIO registers on
+ * RP2040. They only affect the pin while gpio_function::sio is selected. The @c *_if functions
+ * act only when their condition is true; on RP2350 each is a single branch-free coprocessor
+ * instruction.
+ *
+ * Pad settings (pulls, hysteresis, slew rate, drive strength) are forwarded to GpioPad.
+ *
+ * @tparam Index The GPIO number.
+ */
 template <GpioIndex Index>
    requires valid_gpio_index<Index>
 class BasicGpio
@@ -53,13 +74,27 @@ class BasicGpio
    using pad_type = GpioPad<Index>;
 
 public:
+   /**
+    * @brief Gets this GPIO's bit within its 32-bit SIO register.
+    * @return The bit mask.
+    */
    [[nodiscard]] static consteval auto mask() noexcept { return GpioTraits<Index>::bit_mask; }
+   /**
+    * @brief Gets the GPIO number.
+    * @return The GPIO number.
+    */
    [[nodiscard]] static constexpr auto index() noexcept { return Index; }
 
    // ------------------------------------------------------------------------------------
    // Initialization
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Prepares the pin for use as a software-controlled GPIO.
+    *
+    * Sets the direction to input and the output level to low, then selects gpio_function::sio.
+    * Setting the level low first means a later switch to output starts low.
+    */
    static auto init() noexcept -> void
    {
       set_direction_input();
@@ -67,12 +102,21 @@ public:
       set_function(gpio_function::sio);
    }
 
+   /**
+    * @brief Disconnects the pin from all peripherals by selecting gpio_function::none.
+    *
+    * Pad settings such as pulls are left unchanged.
+    */
    static auto deinit() noexcept -> void { set_function(gpio_function::none); }
 
    // ------------------------------------------------------------------------------------
    // Function
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Gets the function currently selected for the pin.
+    * @return The selected function.
+    */
    [[nodiscard]] static auto get_function() noexcept -> gpio_function
    {
       return static_cast<gpio_function>(
@@ -80,6 +124,17 @@ public:
          IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
    }
 
+   /**
+    * @brief Selects which peripheral controls the pin.
+    *
+    * Enables the pad's input, clears its output-disable override, writes the function to IO_BANK0,
+    * then removes pad isolation (RP2350). This matches the SDK's gpio_set_function(). Writing the
+    * control register also clears any IO_BANK0 input, output and interrupt overrides. Pulls, drive
+    * strength and other pad settings are unchanged.
+    *
+    * @param function The function to select. Each function is only available on certain pins;
+    *                 see the GPIO function table in the datasheet.
+    */
    static auto set_function(gpio_function function) noexcept -> void
    {
       // Set input enable on, output disable off
@@ -97,6 +152,10 @@ public:
    // Direction (Input/Output)
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pin's direction.
+    * @param direction The new direction.
+    */
    static auto put_direction(gpio_direction direction) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -114,6 +173,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's direction to output.
+    */
    static auto set_direction_output() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -123,6 +185,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's direction to input.
+    */
    static auto set_direction_input() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -131,6 +196,9 @@ public:
       write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
 #endif
    }
+   /**
+    * @brief Switches the pin's direction between input and output.
+    */
    static auto toggle_direction() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -144,6 +212,13 @@ public:
    // Output
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pin's output level.
+    *
+    * The level is stored even while the pin is an input, and is driven once it is an output.
+    *
+    * @param level The new output level.
+    */
    static auto put_output(gpio_output level) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -159,6 +234,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's output level high.
+    */
    static auto output_high() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -168,6 +246,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's output level low.
+    */
    static auto output_low() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -177,6 +258,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Inverts the pin's output level.
+    */
    static auto toggle_output() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -190,6 +274,10 @@ public:
    // Conditional direction
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pin's direction to output if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto set_direction_output_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -202,6 +290,10 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's direction to input if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto set_direction_input_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -213,6 +305,10 @@ public:
       }
 #endif
    }
+   /**
+    * @brief Switches the pin's direction if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto toggle_direction_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -229,6 +325,10 @@ public:
    // Conditional Output
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pin's output level high if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto output_high_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -241,6 +341,10 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets the pin's output level low if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto output_low_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -253,6 +357,10 @@ public:
 #endif
    }
 
+   /**
+    * @brief Inverts the pin's output level if @p cond is true.
+    * @param cond Whether to make the change.
+    */
    static auto toggle_output_if(bool cond) noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -269,16 +377,34 @@ public:
    // Reads
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Reads the level on the pin.
+    *
+    * Requires the pad's input buffer to be enabled; set_function() and init() enable it.
+    *
+    * @return True if the pin is high.
+    */
    [[nodiscard]] static auto read_input() noexcept -> bool
    {
       return read_registers_(sio_hw->gpio_in, sio_hw->gpio_hi_in);
    }
 
+   /**
+    * @brief Reads the output level SIO is set to drive.
+    *
+    * This is the stored output level, not the pin. Use read_input() for the actual pin level.
+    *
+    * @return True if the output level is high.
+    */
    [[nodiscard]] static auto read_output() noexcept -> bool
    {
       return read_registers_(sio_hw->gpio_out, sio_hw->gpio_hi_out);
    }
 
+   /**
+    * @brief Reads the pin's direction.
+    * @return True if the pin is an output, false if it is an input.
+    */
    [[nodiscard]] static auto read_direction() noexcept -> bool
    {
       return read_registers_(sio_hw->gpio_oe, sio_hw->gpio_hi_oe);
@@ -288,41 +414,87 @@ public:
    // Pads
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pad's pull resistors.
+    * @param pull The pull configuration.
+    * @see GpioPad::set_pull
+    */
    static auto set_pull(gpio_pull pull) noexcept -> void { pad_type::set_pull(pull); }
 
+   /**
+    * @brief Gets the pad's pull resistor configuration.
+    * @return The current pull configuration.
+    */
    [[nodiscard]] static auto get_pull() noexcept -> gpio_pull { return pad_type::get_pull(); }
 
+   /**
+    * @brief Checks whether the pull-up is enabled.
+    * @return True for gpio_pull::up and gpio_pull::bus_keep.
+    */
    [[nodiscard]] static auto is_pulled_up() noexcept -> bool { return pad_type::is_pulled_up(); }
 
+   /**
+    * @brief Checks whether the pull-down is enabled.
+    * @return True for gpio_pull::down and gpio_pull::bus_keep.
+    */
    [[nodiscard]] static auto is_pulled_down() noexcept -> bool
    {
       return pad_type::is_pulled_down();
    }
 
+   /**
+    * @brief Enables the input Schmitt trigger.
+    * @see GpioPad::enable_input_hysteresis
+    */
    static auto enable_input_hysteresis() noexcept -> void { pad_type::enable_input_hysteresis(); }
 
+   /**
+    * @brief Disables the input Schmitt trigger.
+    */
    static auto disable_input_hysteresis() noexcept -> void { pad_type::disable_input_hysteresis(); }
 
+   /**
+    * @brief Checks whether the input Schmitt trigger is enabled.
+    * @return True if enabled.
+    */
    [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> bool
    {
       return pad_type::input_hysteresis_enabled();
    }
 
+   /**
+    * @brief Sets the output slew rate.
+    * @param slew The slew rate.
+    * @see gpio_slew_rate
+    */
    static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
    {
       pad_type::set_slew_rate(slew);
    }
 
+   /**
+    * @brief Gets the output slew rate.
+    * @return The current slew rate.
+    */
    [[nodiscard]] static auto get_slew_rate() noexcept -> gpio_slew_rate
    {
       return pad_type::get_slew_rate();
    }
 
+   /**
+    * @brief Sets the output drive strength.
+    * @param drive The drive strength.
+    * @see gpio_drive_strength
+    */
    static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
    {
       pad_type::set_drive_strength(drive);
    }
 
+   /**
+    * @brief Gets the output drive strength.
+    * @return The current drive strength.
+    */
    [[nodiscard]] static auto get_drive_strength() noexcept -> gpio_drive_strength
    {
       return pad_type::get_drive_strength();

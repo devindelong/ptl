@@ -32,7 +32,21 @@
 namespace picocpp
 {
 
-// Class to represent a group of gpios.
+/**
+ * @brief Compile-time interface to a group of bank 0 GPIOs that are driven together.
+ *
+ * All members are static. Direction and output changes use one mask for the whole group, so the
+ * pins change together: one coprocessor instruction on RP2350, or one write to each 32-bit SIO
+ * register the group uses on RP2040. Like BasicGpio, direction and output only affect pins while
+ * gpio_function::sio is selected.
+ *
+ * Reads come in two forms: a raw word with each GPIO at its own bit position, or an array with
+ * one value per GPIO in template-argument order.
+ *
+ * Pad settings are forwarded to GpioPadGroup and are applied one pin at a time.
+ *
+ * @tparam Gpios The GPIO numbers in the group. Must contain at least one valid GPIO.
+ */
 template <GpioIndex... Gpios>
    requires(all_valid_gpio_indices<Gpios...> and sizeof...(Gpios) > 0)
 class GpioGroup
@@ -63,6 +77,12 @@ public:
    // Initialization
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Prepares every pin for use as a software-controlled GPIO.
+    *
+    * Sets the direction to input and the output level to low, then selects gpio_function::sio.
+    * Setting the level low first means a later switch to output starts low.
+    */
    static auto init() noexcept -> void
    {
       set_direction_input();
@@ -70,16 +90,33 @@ public:
       set_function(gpio_function::sio);
    }
 
+   /**
+    * @brief Disconnects every pin from all peripherals by selecting gpio_function::none.
+    *
+    * Pad settings such as pulls are left unchanged.
+    */
    static auto deinit() noexcept -> void { set_function(gpio_function::none); }
 
    // ------------------------------------------------------------------------------------
    // Getters
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Gets the group's bit mask.
+    * @return A mask where bit @e n is set for each GPIO @e n in the group.
+    */
    [[nodiscard]] static consteval auto mask() noexcept -> mask_type { return gpio_mask_; }
 
+   /**
+    * @brief Gets the number of GPIOs in the group.
+    * @return The number of GPIOs.
+    */
    [[nodiscard]] static consteval auto size() noexcept -> std::size_t { return sizeof...(Gpios); }
 
+   /**
+    * @brief Gets the GPIO numbers in the group.
+    * @return The GPIO numbers, in template-argument order.
+    */
    [[nodiscard]] static consteval auto indices() noexcept -> std::array<GpioIndex, size()>
    {
       return {Gpios...};
@@ -89,6 +126,13 @@ public:
    // Setters
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Selects which peripheral controls every pin in the group.
+    *
+    * Does the same as BasicGpio::set_function() for each pin, in template-argument order.
+    *
+    * @param function The function to select.
+    */
    static auto set_function(gpio_function function) noexcept -> void
    {
       const auto ctrl = shl(
@@ -100,6 +144,9 @@ public:
    // Direction (Input/Output)
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets every pin's direction to output.
+    */
    static auto set_direction_output() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -109,6 +156,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets every pin's direction to input.
+    */
    static auto set_direction_input() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -118,6 +168,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Switches every pin's direction between input and output.
+    */
    static auto toggle_direction() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -131,6 +184,9 @@ public:
    // Output
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets every pin's output level high.
+    */
    static auto output_high() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -140,6 +196,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Sets every pin's output level low.
+    */
    static auto output_low() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -149,6 +208,9 @@ public:
 #endif
    }
 
+   /**
+    * @brief Inverts every pin's output level.
+    */
    static auto toggle_output() noexcept -> void
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -162,6 +224,10 @@ public:
    // Read Words
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Reads the level on every pin as a word.
+    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    */
    [[nodiscard]] static auto read_input_word() noexcept -> mask_type
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -171,6 +237,10 @@ public:
 #endif
    }
 
+   /**
+    * @brief Reads the output level SIO is set to drive on every pin, as a word.
+    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    */
    [[nodiscard]] static auto read_output_word() noexcept -> mask_type
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -180,6 +250,10 @@ public:
 #endif
    }
 
+   /**
+    * @brief Reads every pin's direction as a word. A set bit means output.
+    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    */
    [[nodiscard]] static auto read_direction_word() noexcept -> mask_type
    {
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -193,16 +267,34 @@ public:
    // Read Arrays
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Reads the level on every pin.
+    *
+    * Requires the pads' input buffers to be enabled; set_function() and init() enable them.
+    *
+    * @return One value per GPIO, in template-argument order. True means high.
+    */
    [[nodiscard]] static auto read_input() noexcept -> std::array<bool, size()>
    {
       return gather_(read_input_word());
    }
 
+   /**
+    * @brief Reads the output level SIO is set to drive on every pin.
+    *
+    * This is the stored output level, not the pins. Use read_input() for the actual pin levels.
+    *
+    * @return One value per GPIO, in template-argument order. True means high.
+    */
    [[nodiscard]] static auto read_output() noexcept -> std::array<bool, size()>
    {
       return gather_(read_output_word());
    }
 
+   /**
+    * @brief Reads every pin's direction.
+    * @return One value per GPIO, in template-argument order. True means output.
+    */
    [[nodiscard]] static auto read_direction() noexcept -> std::array<bool, size()>
    {
       return gather_(read_direction_word());
@@ -212,53 +304,99 @@ public:
    // Pads
    // ------------------------------------------------------------------------------------
 
+   /**
+    * @brief Sets the pull resistors of every pad.
+    * @param pull The pull configuration.
+    * @see GpioPad::set_pull
+    */
    static auto set_pull(gpio_pull pull) noexcept -> void { pad_group_type::set_pull(pull); }
 
+   /**
+    * @brief Gets the pull resistor configuration of every pad.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto get_pull() noexcept -> std::array<gpio_pull, size()>
    {
       return pad_group_type::get_pull();
    }
 
+   /**
+    * @brief Checks which pads have the pull-up enabled, including bus keep.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto is_pulled_up() noexcept -> std::array<bool, size()>
    {
       return pad_group_type::is_pulled_up();
    }
 
+   /**
+    * @brief Checks which pads have the pull-down enabled, including bus keep.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto is_pulled_down() noexcept -> std::array<bool, size()>
    {
       return pad_group_type::is_pulled_down();
    }
 
+   /**
+    * @brief Enables the input Schmitt trigger of every pad.
+    * @see GpioPad::enable_input_hysteresis
+    */
    static auto enable_input_hysteresis() noexcept -> void
    {
       pad_group_type::enable_input_hysteresis();
    }
 
+   /**
+    * @brief Disables the input Schmitt trigger of every pad.
+    */
    static auto disable_input_hysteresis() noexcept -> void
    {
       pad_group_type::disable_input_hysteresis();
    }
 
+   /**
+    * @brief Checks which pads have the input Schmitt trigger enabled.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> std::array<bool, size()>
    {
       return pad_group_type::input_hysteresis_enabled();
    }
 
+   /**
+    * @brief Sets the output slew rate of every pad.
+    * @param slew The slew rate.
+    * @see gpio_slew_rate
+    */
    static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
    {
       pad_group_type::set_slew_rate(slew);
    }
 
+   /**
+    * @brief Gets the output slew rate of every pad.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<gpio_slew_rate, size()>
    {
       return pad_group_type::get_slew_rate();
    }
 
+   /**
+    * @brief Sets the output drive strength of every pad.
+    * @param drive The drive strength.
+    * @see gpio_drive_strength
+    */
    static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
    {
       pad_group_type::set_drive_strength(drive);
    }
 
+   /**
+    * @brief Gets the output drive strength of every pad.
+    * @return One value per GPIO, in template-argument order.
+    */
    [[nodiscard]] static auto get_drive_strength() noexcept
       -> std::array<gpio_drive_strength, size()>
    {
