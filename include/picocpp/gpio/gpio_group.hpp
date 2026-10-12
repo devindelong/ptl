@@ -226,7 +226,7 @@ public:
 
    /**
     * @brief Reads the level on every pin as a word.
-    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
    [[nodiscard]] static auto read_input_word() noexcept -> mask_type
    {
@@ -239,7 +239,7 @@ public:
 
    /**
     * @brief Reads the output level SIO is set to drive on every pin, as a word.
-    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
    [[nodiscard]] static auto read_output_word() noexcept -> mask_type
    {
@@ -252,7 +252,7 @@ public:
 
    /**
     * @brief Reads every pin's direction as a word. A set bit means output.
-    * @return A mask where bit @e n holds GPIO @e n. Only the bits in mask() are meaningful.
+    * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
    [[nodiscard]] static auto read_direction_word() noexcept -> mask_type
    {
@@ -418,17 +418,17 @@ private:
       }
    }
 
-   // coprocessor result -> group mask
+   // coprocessor result -> group mask, keeping only the group's bits (matches read_registers_)
    [[nodiscard]] static constexpr auto from_coprocessor_(coprocessor_value_type value) noexcept
       -> mask_type
    {
       if constexpr (all_gpios_in_high_register<Gpios...>)
       {
-         return shl(static_cast<mask_type>(value), gpio_register_bits);
+         return shl(static_cast<mask_type>(value), gpio_register_bits) & gpio_mask_;
       }
       else
       {
-         return static_cast<mask_type>(value);
+         return static_cast<mask_type>(value) & gpio_mask_;
       }
    }
 #endif
