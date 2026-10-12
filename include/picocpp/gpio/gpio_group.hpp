@@ -12,6 +12,7 @@
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/constants.hpp"
 #include "picocpp/gpio/gpio_function.hpp"
+#include "picocpp/gpio/gpio_irq.hpp"
 #include "picocpp/gpio/gpio_pad_group.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
@@ -68,6 +69,7 @@ class GpioGroup
    using coprocessor_value_type = gpio_coprocessor_type::value_type;
 #endif
    using pad_group_type = GpioPadGroup<Gpios...>;
+   using irq_type = GpioIrq<Gpios...>;
 
    // Mask of all the gpio indices bitwise or'ed together.
    static constexpr auto gpio_mask_ = mask_type{bit_mask<mask_type>(Gpios...)};
@@ -401,6 +403,97 @@ public:
       -> std::array<gpio_drive_strength, size()>
    {
       return pad_group_type::get_drive_strength();
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Interrupts
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets the function called when any pin in the group raises an interrupt.
+    *
+    * The callback receives the GPIO number, so one function can serve the whole group. Set it
+    * before enabling the interrupts, and change it only while they are disabled.
+    *
+    * @param callback The function to call, or nullptr to remove it.
+    * @param context Passed to the callback unchanged.
+    * @see GpioIrq
+    */
+   static auto set_irq_callback(gpio_irq_callback callback, void* context = nullptr) noexcept
+      -> void
+   {
+      irq_type::set_callback(callback, context);
+   }
+
+   /**
+    * @brief Removes the interrupt callback from every pin in the group.
+    */
+   static auto clear_irq_callback() noexcept -> void { irq_type::clear_callback(); }
+
+   /**
+    * @brief Enables interrupt events for every pin on the calling core.
+    *
+    * One write per interrupt register the group uses (8 GPIOs per register). Stale edge
+    * events are acknowledged first.
+    *
+    * @param events The events to enable. Events that are already enabled stay enabled.
+    * @see BasicGpio::enable_irq
+    */
+   static auto enable_irq(gpio_irq_event events) noexcept -> void { irq_type::enable(events); }
+
+   /**
+    * @brief Disables interrupt events for every pin on the calling core.
+    * @param events The events to disable. Other events stay enabled.
+    */
+   static auto disable_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   {
+      irq_type::disable(events);
+   }
+
+   /**
+    * @brief Gets the interrupt events enabled for every pin on the calling core.
+    * @return One value per GPIO, in template-argument order.
+    */
+   [[nodiscard]] static auto irq_enabled_events() noexcept -> std::array<gpio_irq_event, size()>
+   {
+      return irq_type::enabled_events();
+   }
+
+   /**
+    * @brief Gets the interrupt events pending for every pin on the calling core.
+    * @return One value per GPIO, in template-argument order.
+    */
+   [[nodiscard]] static auto pending_irq_events() noexcept -> std::array<gpio_irq_event, size()>
+   {
+      return irq_type::pending_events();
+   }
+
+   /**
+    * @brief Acknowledges edge events for every pin. Level events are ignored.
+    * @param events The events to acknowledge.
+    */
+   static auto acknowledge_irq(gpio_irq_event events = gpio_irq_event::edge_any) noexcept -> void
+   {
+      irq_type::acknowledge(events);
+   }
+
+   /**
+    * @brief Forces interrupt events for every pin on the calling core.
+    *
+    * Forced events cannot be acknowledged, so the callback must call unforce_irq(), or the
+    * interrupt fires again as soon as it returns.
+    *
+    * @param events The events to force.
+    */
+   static auto force_irq(gpio_irq_event events) noexcept -> void { irq_type::force(events); }
+
+   /**
+    * @brief Stops forcing interrupt events for every pin on the calling core.
+    * @param events The events to stop forcing.
+    */
+   static auto unforce_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   {
+      irq_type::unforce(events);
    }
 
 private:

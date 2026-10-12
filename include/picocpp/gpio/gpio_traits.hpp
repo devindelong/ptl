@@ -28,17 +28,14 @@ namespace picocpp
 using GpioIndex = std::uint32_t;
 
 /**
- * @brief Satisfied when @p Gpio is a bank 0 GPIO that exists on the target chip.
+ * @brief Checks if the GPIO index is within the valid range.
  * @tparam Gpio The GPIO number.
  */
 template <GpioIndex Gpio>
 concept valid_gpio_index = std::cmp_less(Gpio, system::num_bank0_gpios);
 
 /**
- * @brief Satisfied when every GPIO number in @p Gpios satisfies valid_gpio_index.
- *
- * An empty pack satisfies it, so classes that need at least one GPIO check that separately.
- *
+ * @brief Checks if the list of GPIO indeices are within the valid range.
  * @tparam Gpios The GPIO numbers.
  */
 template <GpioIndex... Gpios>
@@ -49,7 +46,7 @@ concept all_valid_gpio_indices = (... and valid_gpio_index<Gpios>);
 // ------------------------------------------------------------------------------------
 
 /**
- * @brief Compile-time facts about where a GPIO sits in the SIO registers.
+ * @brief Properties about the GPIO index.
  *
  * SIO splits the GPIOs into 32-bit registers: GPIOs 0 to 31 are in the low register, and
  * GPIOs 32 and above (RP2350B only) are in the high register.
@@ -77,28 +74,28 @@ struct GpioTraits
 };
 
 /**
- * @brief True if at least one GPIO in @p Gpios is in the low register. False for an empty pack.
+ * @brief True if at least one GPIO in @p Gpios is in the low register.
  * @tparam Gpios The GPIO numbers.
  */
 template <GpioIndex... Gpios>
 inline constexpr auto any_gpio_in_low_register = (... or GpioTraits<Gpios>::in_low_register);
 
 /**
- * @brief True if at least one GPIO in @p Gpios is in the high register. False for an empty pack.
+ * @brief True if at least one GPIO in @p Gpios is in the high register.
  * @tparam Gpios The GPIO numbers.
  */
 template <GpioIndex... Gpios>
 inline constexpr auto any_gpio_in_high_register = (... or GpioTraits<Gpios>::in_high_register);
 
 /**
- * @brief True if every GPIO in @p Gpios is in the low register. True for an empty pack.
+ * @brief True if every GPIO in @p Gpios is in the low register.
  * @tparam Gpios The GPIO numbers.
  */
 template <GpioIndex... Gpios>
 inline constexpr auto all_gpios_in_low_register = (... and GpioTraits<Gpios>::in_low_register);
 
 /**
- * @brief True if every GPIO in @p Gpios is in the high register. True for an empty pack.
+ * @brief True if every GPIO in @p Gpios is in the high register.
  * @tparam Gpios The GPIO numbers.
  */
 template <GpioIndex... Gpios>

@@ -10,6 +10,7 @@
 
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/gpio_function.hpp"
+#include "picocpp/gpio/gpio_irq.hpp"
 #include "picocpp/gpio/gpio_pad.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
@@ -72,6 +73,7 @@ class BasicGpio
 #endif
 
    using pad_type = GpioPad<Index>;
+   using irq_type = GpioIrq<Index>;
 
 public:
    /**
@@ -498,6 +500,103 @@ public:
    [[nodiscard]] static auto get_drive_strength() noexcept -> gpio_drive_strength
    {
       return pad_type::get_drive_strength();
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Interrupts
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets the function called when this pin's interrupt fires.
+    *
+    * Set the callback before enabling the interrupt, and change it only while the interrupt
+    * is disabled.
+    *
+    * @param callback The function to call, or nullptr to remove it.
+    * @param context Passed to the callback unchanged.
+    * @see GpioIrq
+    */
+   static auto set_irq_callback(gpio_irq_callback callback, void* context = nullptr) noexcept
+      -> void
+   {
+      irq_type::set_callback(callback, context);
+   }
+
+   /**
+    * @brief Removes this pin's interrupt callback.
+    *
+    * Interrupts that are still enabled are acknowledged but call nothing.
+    */
+   static auto clear_irq_callback() noexcept -> void { irq_type::clear_callback(); }
+
+   /**
+    * @brief Enables interrupt events for this pin on the calling core.
+    *
+    * The callback runs on the core that enables the interrupt. Stale edge events are
+    * acknowledged first. The first call on each core also enables IO_IRQ_BANK0 on that core.
+    *
+    * @param events The events to enable. Events that are already enabled stay enabled.
+    */
+   static auto enable_irq(gpio_irq_event events) noexcept -> void { irq_type::enable(events); }
+
+   /**
+    * @brief Disables interrupt events for this pin on the calling core.
+    * @param events The events to disable. Other events stay enabled.
+    */
+   static auto disable_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   {
+      irq_type::disable(events);
+   }
+
+   /**
+    * @brief Gets the interrupt events enabled for this pin on the calling core.
+    * @return The enabled events.
+    */
+   [[nodiscard]] static auto irq_enabled_events() noexcept -> gpio_irq_event
+   {
+      return irq_type::enabled_events()[0];
+   }
+
+   /**
+    * @brief Gets the interrupt events pending for this pin on the calling core.
+    * @return The pending events: raised and enabled, plus any forced events.
+    */
+   [[nodiscard]] static auto pending_irq_events() noexcept -> gpio_irq_event
+   {
+      return irq_type::pending_events()[0];
+   }
+
+   /**
+    * @brief Acknowledges edge events for this pin. Level events are ignored.
+    *
+    * The interrupt handler already does this before calling the callback. Use it when
+    * polling pending_irq_events() instead of using a callback.
+    *
+    * @param events The events to acknowledge.
+    */
+   static auto acknowledge_irq(gpio_irq_event events = gpio_irq_event::edge_any) noexcept -> void
+   {
+      irq_type::acknowledge(events);
+   }
+
+   /**
+    * @brief Forces interrupt events for this pin on the calling core.
+    *
+    * The interrupt fires without the pin changing. Forced events cannot be acknowledged, so
+    * the callback must call unforce_irq(), or the interrupt fires again as soon as it returns.
+    * Useful for testing a callback.
+    *
+    * @param events The events to force.
+    */
+   static auto force_irq(gpio_irq_event events) noexcept -> void { irq_type::force(events); }
+
+   /**
+    * @brief Stops forcing interrupt events for this pin on the calling core.
+    * @param events The events to stop forcing.
+    */
+   static auto unforce_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   {
+      irq_type::unforce(events);
    }
 
 private:
