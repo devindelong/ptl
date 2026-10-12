@@ -14,9 +14,6 @@
 
 #include <hardware/structs/pads_bank0.h>
 
-// #include <cstdint>
-// #include <utility>
-
 namespace picocpp
 {
 
@@ -175,8 +172,8 @@ public:
 
    [[nodiscard]] static auto get_slew_rate() noexcept -> gpio_slew_rate
    {
-      return static_cast<gpio_slew_rate>(
-         shr(pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_SLEWFAST_BITS, PADS_BANK0_GPIO0_SLEWFAST_LSB));
+      return static_cast<gpio_slew_rate>(shr(
+         pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_SLEWFAST_BITS, PADS_BANK0_GPIO0_SLEWFAST_LSB));
    }
 
    //

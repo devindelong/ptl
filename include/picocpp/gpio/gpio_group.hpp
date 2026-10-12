@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "picocpp/Gpio.hpp"
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/constants.hpp"
+#include "picocpp/gpio/gpio_function.hpp"
 #include "picocpp/gpio/gpio_pad.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
@@ -21,7 +21,6 @@
 #endif
 
 #include <hardware/address_mapped.h>
-#include <hardware/gpio.h>
 #include <hardware/structs/iobank0.h>
 #include <hardware/structs/sio.h>
 
@@ -62,14 +61,14 @@ public:
    // Initialization
    // ------------------------------------------------------------------------------------
 
-   auto init() noexcept -> void
+   static auto init() noexcept -> void
    {
       set_direction_input();
       output_low();
-      set_function(GpioFunction::SIO);
+      set_function(gpio_function::sio);
    }
 
-   auto deinit() noexcept -> void { set_function(GpioFunction::NONE); }
+   static auto deinit() noexcept -> void { set_function(gpio_function::none); }
 
    // ------------------------------------------------------------------------------------
    // Getters
@@ -88,11 +87,10 @@ public:
    // Setters
    // ------------------------------------------------------------------------------------
 
-   static auto set_function(GpioFunction function) noexcept -> void
+   static auto set_function(gpio_function function) noexcept -> void
    {
       const auto ctrl = shl(
-         static_cast<std::uint32_t>(std::to_underlying(function)),
-         IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
+         static_cast<std::uint32_t>(std::to_underlying(function)), IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
       (set_function_<Gpios>(ctrl), ...);
    }
 
