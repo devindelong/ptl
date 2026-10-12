@@ -7,10 +7,10 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/Gpio.hpp"
+#include "picocpp/gpio.hpp"
 #include "picocpp/gpio/scoped_gpio.hpp"
 
-#include "picocpp/spi/Spi.hpp"
+#include "picocpp/spi/spi.hpp"
 
 #include <boards/sparkfun_thingplus_rp2350.h>
 #include <pico/stdlib.h>

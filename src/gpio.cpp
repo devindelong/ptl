@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/Gpio.hpp"
+#include "picocpp/gpio.hpp"
 
 // pico-sdk
 #include <hardware/irq.h>

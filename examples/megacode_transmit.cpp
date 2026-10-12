@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/rf/MegacodeTransmitter.hpp"
+#include "picocpp/rf/megacode_transmitter.hpp"
 
 #include <pico/stdlib.h>
 

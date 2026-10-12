@@ -7,10 +7,10 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/i2c/devices/Max17048.hpp"
+#include "picocpp/i2c/devices/max17048.hpp"
 #include "picocpp/bit.hpp"
 #include "picocpp/endian.hpp"
-#include "picocpp/i2c/Controller.hpp"
+#include "picocpp/i2c/controller.hpp"
 
 #include <algorithm>
 #include <cstddef>

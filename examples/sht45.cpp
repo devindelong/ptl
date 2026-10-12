@@ -7,9 +7,9 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/i2c/devices/Sht45.hpp"
-#include "picocpp/Gpio.hpp"
-#include "picocpp/i2c/Controller.hpp"
+#include "picocpp/i2c/devices/sht45.hpp"
+#include "picocpp/gpio.hpp"
+#include "picocpp/i2c/controller.hpp"
 
 #include <pico/stdlib.h>
 

@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/spi/BasicSpi.hpp"
+#include "picocpp/spi/basic_spi.hpp"
 
 #include <algorithm>
 #include <cstdint>

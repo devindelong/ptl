@@ -13,9 +13,9 @@
 #include <pico/error.h>
 #include <pico/stdlib.h>
 
-#include "picocpp/Gpio.hpp"
-#include "picocpp/i2c/Controller.hpp"
-#include "picocpp/i2c/devices/Max17048.hpp"
+#include "picocpp/gpio.hpp"
+#include "picocpp/i2c/controller.hpp"
+#include "picocpp/i2c/devices/max17048.hpp"
 
 constexpr auto TIME_DELAY_MS = 1000;
 

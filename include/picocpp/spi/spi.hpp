@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "picocpp/spi/BasicSpi.hpp"
+#include "picocpp/spi/basic_spi.hpp"
 
 #include <hardware/clocks.h>
 #include <hardware/resets.h>
