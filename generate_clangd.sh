@@ -14,7 +14,7 @@ INCLUDE_PATHS=$($CXX -x c++ -E -v - < /dev/null 2>&1 \
 # Write the .clangd file
 cat > "$CLANGD_FILE" <<EOF
 CompileFlags:
-  CompilationDatabase: build
+  CompilationDatabase: build/release
   Add:
     - --target=arm-none-eabi
     - -mcpu=cortex-m33
