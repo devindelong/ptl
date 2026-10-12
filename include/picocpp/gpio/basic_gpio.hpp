@@ -50,6 +50,8 @@ class BasicGpio
    using gpio_coprocessor_type = GpioProcessor::Bit;
 #endif
 
+   using pad_type = GpioPad<Index>;
+
 public:
    [[nodiscard]] static consteval auto mask() noexcept { return GpioTraits<Index>::bit_mask; }
    [[nodiscard]] static constexpr auto index() noexcept { return Index; }
@@ -285,6 +287,46 @@ public:
    // ------------------------------------------------------------------------------------
    // Pads
    // ------------------------------------------------------------------------------------
+
+   static auto set_pull(gpio_pull pull) noexcept -> void { pad_type::set_pull(pull); }
+
+   [[nodiscard]] static auto get_pull() noexcept -> gpio_pull { return pad_type::get_pull(); }
+
+   [[nodiscard]] static auto is_pulled_up() noexcept -> bool { return pad_type::is_pulled_up(); }
+
+   [[nodiscard]] static auto is_pulled_down() noexcept -> bool
+   {
+      return pad_type::is_pulled_down();
+   }
+
+   static auto enable_input_hysteresis() noexcept -> void { pad_type::enable_input_hysteresis(); }
+
+   static auto disable_input_hysteresis() noexcept -> void { pad_type::disable_input_hysteresis(); }
+
+   [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> bool
+   {
+      return pad_type::input_hysteresis_enabled();
+   }
+
+   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
+   {
+      pad_type::set_slew_rate(slew);
+   }
+
+   [[nodiscard]] static auto get_slew_rate() noexcept -> gpio_slew_rate
+   {
+      return pad_type::get_slew_rate();
+   }
+
+   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   {
+      pad_type::set_drive_strength(drive);
+   }
+
+   [[nodiscard]] static auto get_drive_strength() noexcept -> gpio_drive_strength
+   {
+      return pad_type::get_drive_strength();
+   }
 
 private:
    [[nodiscard]] static auto read_registers_(io_ro_32& low_reg, io_ro_32& high_reg) noexcept -> bool

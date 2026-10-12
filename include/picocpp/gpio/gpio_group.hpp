@@ -12,7 +12,7 @@
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/constants.hpp"
 #include "picocpp/gpio/gpio_function.hpp"
-#include "picocpp/gpio/gpio_pad.hpp"
+#include "picocpp/gpio/gpio_pad_group.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
 
@@ -53,6 +53,8 @@ class GpioGroup
 
    using coprocessor_value_type = gpio_coprocessor_type::value_type;
 #endif
+   using pad_group_type = GpioPadGroup<Gpios...>;
+
    // Mask of all the gpio indices bitwise or'ed together.
    static constexpr auto gpio_mask_ = mask_type{bit_mask<mask_type>(Gpios...)};
 
@@ -204,6 +206,63 @@ public:
    [[nodiscard]] static auto read_direction() noexcept -> std::array<bool, size()>
    {
       return gather_(read_direction_word());
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Pads
+   // ------------------------------------------------------------------------------------
+
+   static auto set_pull(gpio_pull pull) noexcept -> void { pad_group_type::set_pull(pull); }
+
+   [[nodiscard]] static auto get_pull() noexcept -> std::array<gpio_pull, size()>
+   {
+      return pad_group_type::get_pull();
+   }
+
+   [[nodiscard]] static auto is_pulled_up() noexcept -> std::array<bool, size()>
+   {
+      return pad_group_type::is_pulled_up();
+   }
+
+   [[nodiscard]] static auto is_pulled_down() noexcept -> std::array<bool, size()>
+   {
+      return pad_group_type::is_pulled_down();
+   }
+
+   static auto enable_input_hysteresis() noexcept -> void
+   {
+      pad_group_type::enable_input_hysteresis();
+   }
+
+   static auto disable_input_hysteresis() noexcept -> void
+   {
+      pad_group_type::disable_input_hysteresis();
+   }
+
+   [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> std::array<bool, size()>
+   {
+      return pad_group_type::input_hysteresis_enabled();
+   }
+
+   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
+   {
+      pad_group_type::set_slew_rate(slew);
+   }
+
+   [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<gpio_slew_rate, size()>
+   {
+      return pad_group_type::get_slew_rate();
+   }
+
+   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   {
+      pad_group_type::set_drive_strength(drive);
+   }
+
+   [[nodiscard]] static auto get_drive_strength() noexcept
+      -> std::array<gpio_drive_strength, size()>
+   {
+      return pad_group_type::get_drive_strength();
    }
 
 private:
