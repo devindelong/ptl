@@ -260,7 +260,7 @@ public:
       [[gnu::always_inline]]
       static auto set_output_enable(value_type mask) noexcept -> void
       {
-         asm("mcr p0, #2, %0, c0, c5" : : "r"(mask));
+         // asm("mcr p0, #2, %0, c0, c5" : : "r"(mask));
          __arm_mcr(0, 2, mask, 0, 5, 0); // coproc, opc1, mask, CRn, CRm, opc2
       }
 
@@ -800,11 +800,11 @@ public:
       [[gnu::always_inline]]
       static auto put_output_enable(std::uint32_t bit, bool enabled) noexcept -> void
       {
-         // clang-format off
-         asm("mcrr p0, #4, %0, %1, c4"
-             :
-             : "r"(bit), "r"(enabled));
-         // clang-format on
+         // asm("mcrr p0, #4, %0, %1, c4" : : "r"(bit), "r"(enabled));
+
+         // Maps directly to: mcrr p0, #4, Rt, Rt2, c4
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (value).
+         __arm_mcrr(0, 4, (std::uint64_t{enabled} << 32) | bit, 4);
       }
 
       [[gnu::always_inline]]
@@ -837,9 +837,9 @@ public:
       {
          // asm("mcrr p0, #5, %0, %1, c4" : : "r"(bit), "r"(should_toggle));
 
-         // Maps directly to: mcrr p0, #0, Rt, Rt2, c4
-         // Rt handles the lower 32-bits, Rt2 handles the upper 32-bits automatically.
-         __arm_mcrr(0, 5, bit, 4);
+         // Maps directly to: mcrr p0, #5, Rt, Rt2, c4
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 5, (std::uint64_t{should_toggle} << 32) | bit, 4);
       }
 
       [[gnu::always_inline]]
@@ -847,9 +847,9 @@ public:
       {
          // asm("mcrr p0, #6, %0, %1, c4" : : "r"(bit), "r"(should_set));
 
-         // Maps directly to: mcrr p0, #0, Rt, Rt2, c4
-         // Rt handles the lower 32-bits, Rt2 handles the upper 32-bits automatically.
-         __arm_mcrr(0, 6, bit, 4);
+         // Maps directly to: mcrr p0, #6, Rt, Rt2, c4
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 6, (std::uint64_t{should_set} << 32) | bit, 4);
       }
 
       [[gnu::always_inline]]
@@ -857,9 +857,9 @@ public:
       {
          // asm("mcrr p0, #7, %0, %1, c4" : : "r"(bit), "r"(should_clear));
 
-         // Maps directly to: mcrr p0, #0, Rt, Rt2, c4
-         // Rt handles the lower 32-bits, Rt2 handles the upper 32-bits automatically.
-         __arm_mcrr(0, 7, bit, 4);
+         // Maps directly to: mcrr p0, #7, Rt, Rt2, c4
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 7, (std::uint64_t{should_clear} << 32) | bit, 4);
       }
 
       // -------------------------------------------------------------------------------------------
@@ -869,11 +869,11 @@ public:
       [[gnu::always_inline]]
       static auto put_output(std::uint32_t bit, bool level) noexcept -> void
       {
-         // clang-format off
-         asm("mcrr p0, #4, %0, %1, c0"
-             :
-             : "r"(bit), "r"(level));
-         // clang-format on
+         // asm("mcrr p0, #4, %0, %1, c0" : : "r"(bit), "r"(level));
+
+         // Maps directly to: mcrr p0, #4, Rt, Rt2, c0
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (value).
+         __arm_mcrr(0, 4, (std::uint64_t{level} << 32) | bit, 0);
       }
 
       [[gnu::always_inline]]
@@ -900,31 +900,31 @@ public:
       [[gnu::always_inline]]
       static auto toggle_output_if(std::uint32_t bit, bool should_toggle) noexcept -> void
       {
-         // clang-format off
-         asm("mcrr p0, #5, %0, %1, c0"
-             :
-             : "r"(bit), "r"(should_toggle));
-         // clang-format on
+         // asm("mcrr p0, #5, %0, %1, c0" : : "r"(bit), "r"(should_toggle));
+
+         // Maps directly to: mcrr p0, #5, Rt, Rt2, c0
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 5, (std::uint64_t{should_toggle} << 32) | bit, 0);
       }
 
       [[gnu::always_inline]]
       static auto set_output_if(std::uint32_t bit, bool should_set) noexcept -> void
       {
-         // clang-format off
-         asm("mcrr p0, #6, %0, %1, c0"
-             :
-             : "r"(bit), "r"(should_set));
-         // clang-format on
+         // asm("mcrr p0, #6, %0, %1, c0" : : "r"(bit), "r"(should_set));
+
+         // Maps directly to: mcrr p0, #6, Rt, Rt2, c0
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 6, (std::uint64_t{should_set} << 32) | bit, 0);
       }
 
       [[gnu::always_inline]]
       static auto clear_output_if(std::uint32_t bit, bool should_clear) noexcept -> void
       {
-         // clang-format off
-         asm("mcrr p0, #7, %0, %1, c0"
-             :
-             : "r"(bit), "r"(should_clear));
-         // clang-format on
+         // asm("mcrr p0, #7, %0, %1, c0" : : "r"(bit), "r"(should_clear));
+
+         // Maps directly to: mcrr p0, #7, Rt, Rt2, c0
+         // Rt gets the low 32 bits (bit index), Rt2 the high 32 bits (condition).
+         __arm_mcrr(0, 7, (std::uint64_t{should_clear} << 32) | bit, 0);
       }
    };
 };

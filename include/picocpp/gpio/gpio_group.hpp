@@ -12,6 +12,7 @@
 #include "picocpp/Gpio.hpp"
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/constants.hpp"
+#include "picocpp/gpio/gpio_pad.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
 
@@ -21,9 +22,13 @@
 
 #include <hardware/address_mapped.h>
 #include <hardware/gpio.h>
+#include <hardware/structs/iobank0.h>
+#include <hardware/structs/sio.h>
 
 #include <array>
+#include <cstdint>
 #include <type_traits>
+#include <utility>
 
 namespace picocpp
 {
@@ -83,10 +88,12 @@ public:
    // Setters
    // ------------------------------------------------------------------------------------
 
-   static auto set_function(GpioFunction function) -> void
+   static auto set_function(GpioFunction function) noexcept -> void
    {
-      const auto fn = static_cast<gpio_function_t>(function);
-      (gpio_set_function(Gpios, fn), ...);
+      const auto ctrl = shl(
+         static_cast<std::uint32_t>(std::to_underlying(function)),
+         IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
+      (set_function_<Gpios>(ctrl), ...);
    }
 
    // ------------------------------------------------------------------------------------
@@ -202,6 +209,7 @@ public:
    }
 
 private:
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
    [[nodiscard]] static constexpr auto to_coprocessor_(mask_type value) noexcept
       -> coprocessor_value_type
    {
@@ -228,6 +236,7 @@ private:
          return static_cast<mask_type>(value);
       }
    }
+#endif
 
    [[nodiscard]] static auto read_registers_(io_ro_32& low_reg, io_ro_32& high_reg) noexcept
       -> mask_type
@@ -256,6 +265,20 @@ private:
       {
          high_reg = static_cast<std::uint32_t>(shr(gpio_mask_, gpio_register_bits));
       }
+   }
+
+   // Same sequence as BasicGpio::set_function, for one pin of the group.
+   template <GpioIndex Index>
+   static auto set_function_(std::uint32_t ctrl) noexcept -> void
+   {
+      // Set input enable on, output disable off
+      GpioPad<Index>::enable_input();
+      GpioPad<Index>::enable_output();
+      // Zero all fields apart from fsel; we want this IO to do what the peripheral tells it.
+      // This doesn't affect e.g. pullup/pulldown, as these are in pad controls.
+      io_bank0_hw->io[Index].ctrl = ctrl;
+      // Remove pad isolation now that the correct peripheral is in control of the pad
+      GpioPad<Index>::remove_isolation();
    }
 
    [[nodiscard]] static constexpr auto gather_(mask_type register_value) noexcept

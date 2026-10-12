@@ -10,8 +10,8 @@
 
 #include "picocpp/bit.hpp"
 #include "picocpp/gpio/constants.hpp"
+#include "picocpp/gpio/gpio_pad.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
-#include "picocpp/register/atomic.hpp"
 #include "picocpp/system.hpp"
 
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -19,6 +19,7 @@
 #endif
 
 #include <hardware/regs/addressmap.h>
+#include <hardware/structs/iobank0.h>
 #include <hardware/structs/padsbank0.h>
 #include <hardware/structs/sio.h>
 
@@ -28,10 +29,48 @@
 namespace picocpp
 {
 
-[[nodiscard]] constexpr auto to_bit(bool value) noexcept -> std::uint32_t
+#if PICO_RP2040
+enum class gpio_function_rp2040 : GpioRegister
 {
-   return value ? 1u : 0u;
-}
+   xip = GPIO_FUNC_XIP,
+   spi = GPIO_FUNC_SPI,
+   uart = GPIO_FUNC_UART,
+   i2c = GPIO_FUNC_I2C,
+   pwm = GPIO_FUNC_PWM,
+   sio = GPIO_FUNC_SIO,
+   pio0 = GPIO_FUNC_PIO0,
+   pio1 = GPIO_FUNC_PIO1,
+   gpck = GPIO_FUNC_GPCK,
+   usb = GPIO_FUNC_USB,
+   none = GPIO_FUNC_NULL
+};
+
+using gpio_function = gpio_function_rp2040;
+
+#endif // PICO_RP2040
+
+#if PICO_RP2350
+enum class gpio_function_rp2350 : GpioRegister
+{
+   hstx = GPIO_FUNC_HSTX,
+   spi = GPIO_FUNC_SPI,
+   uart = GPIO_FUNC_UART,
+   i2c = GPIO_FUNC_I2C,
+   pwm = GPIO_FUNC_PWM,
+   sio = GPIO_FUNC_SIO,
+   pio0 = GPIO_FUNC_PIO0,
+   pio1 = GPIO_FUNC_PIO1,
+   pio2 = GPIO_FUNC_PIO2,
+   gpck = GPIO_FUNC_GPCK,
+   xip_cs1 = GPIO_FUNC_XIP_CS1,
+   coresight_trace = GPIO_FUNC_CORESIGHT_TRACE,
+   usb = GPIO_FUNC_USB,
+   uart_aux = GPIO_FUNC_UART_AUX,
+   none = GPIO_FUNC_NULL
+};
+using gpio_function = gpio_function_rp2350;
+
+#endif
 
 enum class gpio_direction : bool
 {
@@ -50,11 +89,37 @@ template <GpioIndex Index>
 class BasicGpio
 {
 
+#if PICOCPP_HAVE_GPIO_COPROCESSOR
    using gpio_coprocessor_type = GpioProcessor::Bit;
+#endif
 
 public:
    [[nodiscard]] static consteval auto mask() noexcept { return GpioTraits<Index>::bit_mask; }
    [[nodiscard]] static constexpr auto index() noexcept { return Index; }
+
+   // ------------------------------------------------------------------------------------
+   // Function
+   // ------------------------------------------------------------------------------------
+
+   [[nodiscard]] static auto get_function() noexcept -> gpio_function
+   {
+      return static_cast<gpio_function>(
+         (io_bank0_hw->io[Index].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >>
+         IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
+   }
+
+   static auto set_function(gpio_function function) noexcept -> void
+   {
+      // Set input enable on, output disable off
+      GpioPad<Index>::enable_input();
+      GpioPad<Index>::enable_output();
+      // Zero all fields apart from fsel; we want this IO to do what the peripheral tells it.
+      // This doesn't affect e.g. pullup/pulldown, as these are in pad controls.
+      io_bank0_hw->io[Index].ctrl =
+         shl(std::to_underlying(function), IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
+      // Remove pad isolation now that the correct peripheral is in control of the pad
+      GpioPad<Index>::remove_isolation();
+   }
 
    // ------------------------------------------------------------------------------------
    // Direction (Input/Output)
@@ -250,24 +315,6 @@ public:
    // ------------------------------------------------------------------------------------
    // Pads
    // ------------------------------------------------------------------------------------
-
-   [[nodiscard]] static auto is_pulled_up() noexcept -> bool
-   {
-      return (pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_PUE_BITS) != 0;
-   }
-
-   [[nodiscard]] static auto is_pulled_down() noexcept -> bool
-   {
-      return (pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_PDE_BITS) != 0;
-   }
-
-   auto set_pulls(bool up, bool down) noexcept -> void
-   {
-      write_register_masked(
-         pads_bank0_hw->io[Index],
-         (to_bit(up) << PADS_BANK0_GPIO0_PUE_LSB) | (to_bit(down) << PADS_BANK0_GPIO0_PDE_LSB),
-         PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
-   }
 
 private:
    [[nodiscard]] static auto read_registers_(io_ro_32& low_reg, io_ro_32& high_reg) noexcept -> bool

@@ -17,9 +17,9 @@
 namespace picocpp
 {
 
-using gpio_register_type = std::uint32_t;
+using GpioRegister = std::uint32_t;
 
-inline constexpr auto gpio_register_bits = std::numeric_limits<gpio_register_type>::digits;
+inline constexpr auto gpio_register_bits = std::numeric_limits<GpioRegister>::digits;
 
 // Constants to check for high register usage.
 inline constexpr auto num_gpio_registers =
