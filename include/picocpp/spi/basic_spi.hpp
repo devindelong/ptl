@@ -68,16 +68,18 @@ enum class SpiMode : std::uint8_t
 /**
  * @brief A C++ interface to the SPI hardware module.
  */
+template <std::uintptr_t Address>
 class BasicSpi
 {
+   // prescale is CPSDVSR
+   static constexpr auto PRESCALE_MIN = std::uint32_t{2};
+   static constexpr auto PRESCALE_MAX = std::uint32_t{254};
+   // postdiv is SCR + 1
+   static constexpr auto SCR_MAX = std::uint32_t{255};
+   static constexpr auto POSTDIV_MAX = SCR_MAX + 1;
+
 public:
    static constexpr auto fifo_depth = 8;
-
-   /**
-    * @brief Construct from a SPI hardware index.
-    * @param index The SPI index (eiher 0 or 1)
-    */
-   constexpr explicit BasicSpi(std::uint32_t address) : address_{address} {}
 
    /**
     * @brief Gets a reference to the HW register struct.
@@ -85,10 +87,10 @@ public:
     */
    [[nodiscard]] auto hw() const noexcept -> spi_hw_t&
    {
-      return *reinterpret_cast<spi_hw_t*>(address_);
+      return *reinterpret_cast<spi_hw_t*>(Address);
    }
 
-   [[nodiscard]] auto address() const noexcept -> std::uint32_t { return address_; }
+   [[nodiscard]] auto address() const noexcept -> std::uint32_t { return Address; }
 
    /**
     * @brief Configures the SPI mode (master/controller, slave/peripheral)
@@ -527,9 +529,24 @@ private:
     */
    [[nodiscard]] auto
    calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
-      -> std::pair<std::uint32_t, std::uint32_t>;
+      -> std::pair<std::uint32_t, std::uint32_t>
+   {
+      assert((baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= freq_in / 2u));
 
-   std::uint32_t address_;
+      auto clock_freq_64 = static_cast<std::uint64_t>(clock_freq);
+      auto baud_rate_64 = static_cast<std::uint64_t>(baudrate);
+
+      // Calculate the prescale.
+      auto prescale = static_cast<std::uint32_t>(clock_freq_64 / (POSTDIV_MAX * baud_rate_64) + 1);
+      prescale += prescale & 1; // Make p even if it is odd.
+      prescale = std::clamp(prescale, PRESCALE_MIN, PRESCALE_MAX);
+
+      // Calculate SCR.
+      auto scr = static_cast<std::uint32_t>(clock_freq_64 / ((baud_rate_64 + 1) * prescale));
+      scr = std::min(scr, SCR_MAX);
+
+      return {prescale, scr};
+   }
 };
 
 } // namespace picocpp

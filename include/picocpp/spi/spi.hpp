@@ -12,6 +12,7 @@
 #include "picocpp/spi/basic_spi.hpp"
 
 #include <hardware/clocks.h>
+#include <hardware/regs/addressmap.h>
 #include <hardware/resets.h>
 #include <hardware/structs/spi.h>
 
@@ -94,15 +95,11 @@ struct SpiConfig
 /**
  * @brief A C++ interface to the SPI hardware module.
  */
-class SpiController : public BasicSpi
+template <std::ptrdiff_t Address>
+class SpiController : public BasicSpi<Address>
 {
- public:
-   /**
-    * @brief Construct from a SPI hardware index.
-    * @param index The SPI index (eiher 0 or 1)
-    */
-   constexpr explicit SpiController(std::size_t index) : BasicSpi{get_hardware_address(index)} {}
 
+public:
    /**
     * @brief Initializes and configures the SPI module.
     * @detail This must be called once after boot.
@@ -112,7 +109,7 @@ class SpiController : public BasicSpi
       assert_reset();
       deassert_reset();
       configure(config);
-      enable_dma();
+      BasicSpi<Address>::enable_dma();
    }
 
    /**
@@ -121,8 +118,8 @@ class SpiController : public BasicSpi
    auto configure(SpiConfig const& config) -> void
    {
       set_baudrate(config.baudrate_hz);
-      set_clock(config.cpol, config.cpha);
-      set_data_bits(config.data_bits);
+      BasicSpi<Address>::set_clock(config.cpol, config.cpha);
+      BasicSpi<Address>::set_data_bits(config.data_bits);
    }
 
    /**
@@ -130,8 +127,8 @@ class SpiController : public BasicSpi
     */
    auto clear() noexcept -> void
    {
-      disable();
-      disable_dma();
+      BasicSpi<Address>::disable();
+      BasicSpi<Address>::disable_dma();
       assert_reset();
    }
 
@@ -151,7 +148,7 @@ class SpiController : public BasicSpi
     */
    [[nodiscard]] auto baudrate() noexcept -> std::uint32_t
    {
-      return BasicSpi::baudrate(clock_get_hz(clk_peri));
+      return baudrate(clock_get_hz(clk_peri));
    }
 
    /**
@@ -163,33 +160,21 @@ class SpiController : public BasicSpi
     */
    auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      return BasicSpi::set_baudrate(baudrate, clock_get_hz(clk_peri));
+      return BasicSpi<Address>::set_baudrate(baudrate, clock_get_hz(clk_peri));
    }
 
- private:
-   /**
-    * @brief Gets the register address for SPI0 or SPI1.
-    * @param index The SPI index (0 or 1)
-    * @return The SPI register address.
-    */
-   [[nodiscard]] static constexpr auto get_hardware_address(std::size_t index) noexcept
-      -> std::uint32_t
-   {
-      assert(index == 0 || index == 1);
-      return index == 0 ? SPI0_BASE : SPI1_BASE;
-   }
-
+private:
    /**
     * @brief Gets the hardware reset block for the SPI instance.
     */
    [[nodiscard]] constexpr auto get_reset_block_() noexcept -> std::uint32_t
    {
-      assert(address_ == SPI0_BASE || address_ == SPI1_BASE);
-      return static_cast<std::uint32_t>(address() == SPI0_BASE ? RESET_SPI0 : RESET_SPI1);
+      return static_cast<std::uint32_t>(
+         BasicSpi<Address>::address() == SPI0_BASE ? RESET_SPI0 : RESET_SPI1);
    }
 };
 
-inline constinit auto spi_controller_0 = SpiController{0};
-inline constinit auto spi_controller_1 = SpiController{1};
+inline constinit auto spi_controller_0 = SpiController<SPI0_BASE>{};
+inline constinit auto spi_controller_1 = SpiController<SPI1_BASE>{};
 
 } // namespace picocpp
