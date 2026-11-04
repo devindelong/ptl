@@ -12,7 +12,7 @@
 // First runs a self-test that forces an interrupt on the button pin, so the dispatcher can be
 // checked without any wiring. Then counts presses of a button wired from GPIO 14 to ground.
 
-#include "picocpp/gpio/basic_gpio.hpp"
+#include "picocpp/gpio/gpio.hpp"
 
 #include <pico/stdlib.h>
 
@@ -20,7 +20,7 @@
 
 namespace
 {
-using button = picocpp::BasicGpio<14>;
+using button = picocpp::Gpio<14>;
 using event = picocpp::gpio_irq_event;
 
 volatile unsigned forced_calls = 0;

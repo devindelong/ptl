@@ -65,7 +65,7 @@ enum class gpio_output : bool
  */
 template <GpioIndex Index>
    requires valid_gpio_index<Index>
-class BasicGpio
+class Gpio
 {
 
 #if PICOCPP_HAVE_GPIO_COPROCESSOR
@@ -630,4 +630,5 @@ private:
       return static_cast<std::uint32_t>(bit_index);
    }
 };
+
 } // namespace picocpp

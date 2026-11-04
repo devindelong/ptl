@@ -8,7 +8,6 @@
  */
 
 #include "picocpp/gpio.hpp"
-#include "picocpp/gpio/scoped_gpio.hpp"
 
 #include "picocpp/spi/spi.hpp"
 
@@ -19,31 +18,31 @@
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 
-constinit auto spi0_cs_pin = picocpp::Gpio{12};
-constinit auto spi0_rst_pin = picocpp::Gpio{11};
+constinit auto spi0_cs_pin = picocpp::Gpio<12>{};
+constinit auto spi0_rst_pin = picocpp::Gpio<11>{};
 
-constinit auto spi0_tx_gpio = picocpp::Gpio{PICO_DEFAULT_SPI_TX_PIN};
-constinit auto spi0_rx_gpio = picocpp::Gpio{PICO_DEFAULT_SPI_RX_PIN};
-constinit auto spi0_sck_gpio = picocpp::Gpio{PICO_DEFAULT_SPI_SCK_PIN};
+constinit auto spi0_tx_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_TX_PIN>{};
+constinit auto spi0_rx_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_RX_PIN>{};
+constinit auto spi0_sck_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_SCK_PIN>{};
 
 auto init_pins() noexcept -> void
 {
-   spi0_tx_gpio.set_function(picocpp::GpioFunction::SPI);
-   spi0_rx_gpio.set_function(picocpp::GpioFunction::SPI);
-   spi0_sck_gpio.set_function(picocpp::GpioFunction::SPI);
+   spi0_tx_gpio.set_function(picocpp::gpio_function::spi);
+   spi0_rx_gpio.set_function(picocpp::gpio_function::spi);
+   spi0_sck_gpio.set_function(picocpp::gpio_function::spi);
 
-   spi0_rx_gpio.disable_pulls();
-   spi0_tx_gpio.disable_pulls();
+   spi0_rx_gpio.set_pull(picocpp::gpio_pull::none);
+   spi0_tx_gpio.set_pull(picocpp::gpio_pull::none);
 
    // RFM95W CS pin.
    spi0_cs_pin.init();
-   spi0_cs_pin.set_direction(picocpp::GpioDirection::Out);
-   spi0_cs_pin.set_output_high();
+   spi0_cs_pin.set_direction_output();
+   spi0_cs_pin.output_high();
 
    // RFM95W RST pin.
    spi0_rst_pin.init();
-   spi0_rst_pin.set_direction(picocpp::GpioDirection::Out);
-   spi0_rst_pin.set_output_high();
+   spi0_rst_pin.set_direction_output();
+   spi0_rst_pin.output_high();
 }
 
 auto init_spi() noexcept -> void
@@ -56,10 +55,10 @@ auto init_spi() noexcept -> void
 
 static void rfm95_reset()
 {
-   spi0_rst_pin.set_output_low(); // assert reset (active-low)
+   spi0_rst_pin.output_low(); // assert reset (active-low)
    sleep_ms(10);
-   spi0_rst_pin.set_output_high(); // release reset
-   sleep_ms(10);                   // allow module to boot before talking SPI
+   spi0_rst_pin.output_high(); // release reset
+   sleep_ms(10);               // allow module to boot before talking SPI
 }
 
 static uint8_t rfm95_read_register(std::uint8_t addr)

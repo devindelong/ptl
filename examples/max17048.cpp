@@ -14,21 +14,22 @@
 #include <pico/stdlib.h>
 
 #include "picocpp/gpio.hpp"
+#include "picocpp/gpio/gpio_function.hpp"
 #include "picocpp/i2c/controller.hpp"
 #include "picocpp/i2c/devices/max17048.hpp"
 
 constexpr auto TIME_DELAY_MS = 1000;
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
-constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
-constinit auto I2C_SCL_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
+constinit auto I2C_SDA_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
+constinit auto I2C_SCL_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
 
 auto& i2c_bus = picocpp::i2c::controller_1;
 
 void init_pins()
 {
-   I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
-   I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
+   I2C_SDA_PIN.set_function(picocpp::gpio_function::i2c);
+   I2C_SCL_PIN.set_function(picocpp::gpio_function_rp2350::i2c);
 }
 
 int main()

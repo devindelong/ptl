@@ -9,12 +9,13 @@
 
 #include "picocpp/i2c/devices/sht45.hpp"
 #include "picocpp/gpio.hpp"
+#include "picocpp/gpio/gpio_function.hpp"
 #include "picocpp/i2c/controller.hpp"
 
 #include <pico/stdlib.h>
 
 // #include "pico/cyw43_arch.h"
-#include "picocpp/gpio/basic_gpio.hpp"
+#include "picocpp/gpio/gpio.hpp"
 #include "picocpp/gpio/gpio_group.hpp"
 #include "picocpp/register/atomic.hpp"
 
@@ -22,8 +23,8 @@ constexpr auto TIME_MEASURE_MS = 20;
 constexpr auto TIME_DELAY_MS = 1000;
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
-constinit auto I2C_SDA_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SDA_PIN};
-constinit auto I2C_SCL_PIN = picocpp::Gpio{PICO_DEFAULT_I2C_SCL_PIN};
+constinit auto I2C_SDA_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
+constinit auto I2C_SCL_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
 
 constinit auto LED_GROUP_A = picocpp::GpioGroup<6, 8>{};
 constinit auto LED_GROUP_B = picocpp::GpioGroup<7, 9>{};
@@ -32,8 +33,8 @@ auto temp_i2c = picocpp::i2c::controller_0;
 
 void init_pins()
 {
-   I2C_SDA_PIN.set_function(picocpp::GpioFunction::I2C);
-   I2C_SCL_PIN.set_function(picocpp::GpioFunction::I2C);
+   I2C_SDA_PIN.set_function(picocpp::gpio_function::i2c);
+   I2C_SCL_PIN.set_function(picocpp::gpio_function::i2c);
 
    LED_GROUP_A.init();
    LED_GROUP_A.set_direction_output();

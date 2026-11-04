@@ -315,4 +315,5 @@ public:
          shr(pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_DRIVE_BITS, PADS_BANK0_GPIO0_DRIVE_LSB));
    }
 };
+
 } // namespace picocpp
