@@ -23,7 +23,7 @@ namespace picocpp
  * Slow edges reduce ringing, EMI and ground bounce. Fast edges are needed for high-frequency
  * signals. Both chips reset to @c slow.
  */
-enum gpio_slew_rate : GpioRegister
+enum GpioSlewRate : GpioRegister
 {
    slow = 0, ///< Slew rate limiting enabled
    fast = 1  ///< Slew rate limiting disabled
@@ -36,7 +36,7 @@ enum gpio_slew_rate : GpioRegister
  * settings give faster edges into a capacitive load, at the cost of more current and noise.
  * Both chips reset to @c milliamps_4.
  */
-enum class gpio_drive_strength : GpioRegister
+enum class GpioDriveStrength : GpioRegister
 {
    milliamps_2 = PADS_BANK0_GPIO0_DRIVE_VALUE_2MA,   ///< 2 mA
    milliamps_4 = PADS_BANK0_GPIO0_DRIVE_VALUE_4MA,   ///< 4 mA
@@ -50,7 +50,7 @@ enum class gpio_drive_strength : GpioRegister
  * The values are the pad register's PUE and PDE bits. They are independent, and enabling both
  * gives a bus keeper. Both chips reset to @c down.
  */
-enum class gpio_pull : GpioRegister
+enum class GpioPull : GpioRegister
 {
    none = 0,                         ///< No pull; an undriven pin floats
    down = PADS_BANK0_GPIO0_PDE_BITS, ///< Pull-down to ground
@@ -76,9 +76,9 @@ template <GpioIndex Index>
 class GpioPad
 {
 public:
-   //
+   // ----------------------------------------------------------------------------------------------
    // Input enable
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Enables the pad's input buffer, so SIO and peripherals see the pin level.
@@ -111,9 +111,9 @@ public:
       return static_cast<bool>(pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_IE_BITS);
    }
 
-   //
+   // ----------------------------------------------------------------------------------------------
    // Output disable (overrides the peripheral's output enable)
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Allows the pin to be driven by clearing the pad's output-disable override.
@@ -188,15 +188,15 @@ public:
 #endif
    }
 
-   //
+   // ----------------------------------------------------------------------------------------------
    // Pulls
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Sets the pad's pull resistors.
     * @param pull The pull configuration.
     */
-   static auto set_pull(gpio_pull pull) noexcept -> void
+   static auto set_pull(GpioPull pull) noexcept -> void
    {
       write_register_masked(
          pads_bank0_hw->io[Index], std::to_underlying(pull),
@@ -207,35 +207,35 @@ public:
     * @brief Gets the pad's pull resistor configuration.
     * @return The current pull configuration.
     */
-   [[nodiscard]] static auto get_pull() noexcept -> gpio_pull
+   [[nodiscard]] static auto get_pull() noexcept -> GpioPull
    {
-      return static_cast<gpio_pull>(
+      return static_cast<GpioPull>(
          pads_bank0_hw->io[Index] & (PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS));
    }
 
    /**
     * @brief Checks whether the pull-up is enabled.
-    * @return True for gpio_pull::up and gpio_pull::bus_keep.
+    * @return True for GpioPull::up and GpioPull::bus_keep.
     */
    [[nodiscard]] static auto is_pulled_up() noexcept -> bool
    {
       const auto pull = get_pull();
-      return pull == gpio_pull::up || pull == gpio_pull::bus_keep;
+      return pull == GpioPull::up || pull == GpioPull::bus_keep;
    }
 
    /**
     * @brief Checks whether the pull-down is enabled.
-    * @return True for gpio_pull::down and gpio_pull::bus_keep.
+    * @return True for GpioPull::down and GpioPull::bus_keep.
     */
    [[nodiscard]] static auto is_pulled_down() noexcept -> bool
    {
       const auto pull = get_pull();
-      return pull == gpio_pull::down || pull == gpio_pull::bus_keep;
+      return pull == GpioPull::down || pull == GpioPull::bus_keep;
    }
 
-   //
+   // ----------------------------------------------------------------------------------------------
    // Hysteresis
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Enables the input Schmitt trigger.
@@ -265,15 +265,15 @@ public:
       return static_cast<bool>(pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_SCHMITT_BITS);
    }
 
-   //
+   // ----------------------------------------------------------------------------------------------
    // Slew rate
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Sets the output slew rate.
     * @param slew The slew rate.
     */
-   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
+   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void
    {
       write_register_masked(
          pads_bank0_hw->io[Index], shl(std::to_underlying(slew), PADS_BANK0_GPIO0_SLEWFAST_LSB),
@@ -284,21 +284,21 @@ public:
     * @brief Gets the output slew rate.
     * @return The current slew rate.
     */
-   [[nodiscard]] static auto get_slew_rate() noexcept -> gpio_slew_rate
+   [[nodiscard]] static auto get_slew_rate() noexcept -> GpioSlewRate
    {
-      return static_cast<gpio_slew_rate>(shr(
+      return static_cast<GpioSlewRate>(shr(
          pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_SLEWFAST_BITS, PADS_BANK0_GPIO0_SLEWFAST_LSB));
    }
 
-   //
+   // ----------------------------------------------------------------------------------------------
    // Drive strength
-   //
+   // ----------------------------------------------------------------------------------------------
 
    /**
     * @brief Sets the output drive strength.
     * @param drive The drive strength.
     */
-   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
       write_register_masked(
          pads_bank0_hw->io[Index], shl(std::to_underlying(drive), PADS_BANK0_GPIO0_DRIVE_LSB),
@@ -309,9 +309,9 @@ public:
     * @brief Gets the output drive strength.
     * @return The current drive strength.
     */
-   [[nodiscard]] static auto get_drive_strength() noexcept -> gpio_drive_strength
+   [[nodiscard]] static auto get_drive_strength() noexcept -> GpioDriveStrength
    {
-      return static_cast<gpio_drive_strength>(
+      return static_cast<GpioDriveStrength>(
          shr(pads_bank0_hw->io[Index] & PADS_BANK0_GPIO0_DRIVE_BITS, PADS_BANK0_GPIO0_DRIVE_LSB));
    }
 };

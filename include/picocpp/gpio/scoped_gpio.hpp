@@ -47,6 +47,8 @@ namespace picocpp
 template <GpioIndex... Gpios>
 class ScopedGpio
 {
+   using gpio_group_type = GpioGroup<Gpios...>;
+
 public:
    /**
     * @brief Toggles the output level of every pin in the group.
@@ -54,20 +56,17 @@ public:
     * Marked [[nodiscard]] so that a discarded temporary, such as <tt>ScopedGpio<15>{};</tt>,
     * gives a warning: it would toggle the pins and immediately toggle them back.
     */
-   [[nodiscard]] explicit ScopedGpio() { gpio_group_.toggle_output(); }
+   [[nodiscard]] explicit ScopedGpio() { gpio_group_type::toggle_output(); }
 
    /**
     * @brief Toggles the output level of every pin in the group back.
     */
-   ~ScopedGpio() noexcept { gpio_group_.toggle_output(); }
+   ~ScopedGpio() noexcept { gpio_group_type::toggle_output(); }
 
    // Disable copy and move constructors.
    ScopedGpio(const ScopedGpio&) = delete;
    ScopedGpio& operator=(const ScopedGpio&) = delete;
    ScopedGpio(ScopedGpio&&) = delete;
    ScopedGpio& operator=(ScopedGpio&&) = delete;
-
-private:
-   [[no_unique_address]] GpioGroup<Gpios...> gpio_group_;
 };
 } // namespace picocpp

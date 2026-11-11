@@ -28,8 +28,8 @@ auto& i2c_bus = picocpp::i2c::controller_1;
 
 void init_pins()
 {
-   I2C_SDA_PIN.set_function(picocpp::gpio_function::i2c);
-   I2C_SCL_PIN.set_function(picocpp::gpio_function_rp2350::i2c);
+   I2C_SDA_PIN.set_function(picocpp::GpioFunction::i2c);
+   I2C_SCL_PIN.set_function(picocpp::GpioFunction::i2c);
 }
 
 int main()

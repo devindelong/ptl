@@ -27,12 +27,12 @@ constinit auto spi0_sck_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_SCK_PIN>{};
 
 auto init_pins() noexcept -> void
 {
-   spi0_tx_gpio.set_function(picocpp::gpio_function::spi);
-   spi0_rx_gpio.set_function(picocpp::gpio_function::spi);
-   spi0_sck_gpio.set_function(picocpp::gpio_function::spi);
+   spi0_tx_gpio.set_function(picocpp::GpioFunction::spi);
+   spi0_rx_gpio.set_function(picocpp::GpioFunction::spi);
+   spi0_sck_gpio.set_function(picocpp::GpioFunction::spi);
 
-   spi0_rx_gpio.set_pull(picocpp::gpio_pull::none);
-   spi0_tx_gpio.set_pull(picocpp::gpio_pull::none);
+   spi0_rx_gpio.set_pull(picocpp::GpioPull::none);
+   spi0_tx_gpio.set_pull(picocpp::GpioPull::none);
 
    // RFM95W CS pin.
    spi0_cs_pin.init();

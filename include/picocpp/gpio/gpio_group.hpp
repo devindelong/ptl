@@ -13,6 +13,7 @@
 #include "picocpp/gpio/constants.hpp"
 #include "picocpp/gpio/gpio_function.hpp"
 #include "picocpp/gpio/gpio_irq.hpp"
+#include "picocpp/gpio/gpio_pad.hpp"
 #include "picocpp/gpio/gpio_pad_group.hpp"
 #include "picocpp/gpio/gpio_traits.hpp"
 #include "picocpp/system.hpp"
@@ -39,7 +40,7 @@ namespace picocpp
  * All members are static. Direction and output changes use one mask for the whole group, so the
  * pins change together: one coprocessor instruction on RP2350, or one write to each 32-bit SIO
  * register the group uses on RP2040. Like BasicGpio, direction and output only affect pins while
- * gpio_function::sio is selected.
+ * GpioFunction::sio is selected.
  *
  * Reads come in two forms: a raw word with each GPIO at its own bit position, or an array with
  * one value per GPIO in template-argument order.
@@ -82,22 +83,22 @@ public:
    /**
     * @brief Prepares every pin for use as a software-controlled GPIO.
     *
-    * Sets the direction to input and the output level to low, then selects gpio_function::sio.
+    * Sets the direction to input and the output level to low, then selects GpioFunction::sio.
     * Setting the level low first means a later switch to output starts low.
     */
    static auto init() noexcept -> void
    {
       set_direction_input();
       output_low();
-      set_function(gpio_function::sio);
+      set_function(GpioFunction::sio);
    }
 
    /**
-    * @brief Disconnects every pin from all peripherals by selecting gpio_function::none.
+    * @brief Disconnects every pin from all peripherals by selecting GpioFunction::none.
     *
     * Pad settings such as pulls are left unchanged.
     */
-   static auto deinit() noexcept -> void { set_function(gpio_function::none); }
+   static auto deinit() noexcept -> void { set_function(GpioFunction::none); }
 
    // ------------------------------------------------------------------------------------
    // Getters
@@ -135,7 +136,7 @@ public:
     *
     * @param function The function to select.
     */
-   static auto set_function(gpio_function function) noexcept -> void
+   static auto set_function(GpioFunction function) noexcept -> void
    {
       const auto ctrl = shl(
          static_cast<std::uint32_t>(std::to_underlying(function)), IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
@@ -311,13 +312,13 @@ public:
     * @param pull The pull configuration.
     * @see GpioPad::set_pull
     */
-   static auto set_pull(gpio_pull pull) noexcept -> void { pad_group_type::set_pull(pull); }
+   static auto set_pull(GpioPull pull) noexcept -> void { pad_group_type::set_pull(pull); }
 
    /**
     * @brief Gets the pull resistor configuration of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_pull() noexcept -> std::array<gpio_pull, size()>
+   [[nodiscard]] static auto get_pull() noexcept -> std::array<GpioPull, size()>
    {
       return pad_group_type::get_pull();
    }
@@ -371,7 +372,7 @@ public:
     * @param slew The slew rate.
     * @see gpio_slew_rate
     */
-   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
+   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void
    {
       pad_group_type::set_slew_rate(slew);
    }
@@ -380,7 +381,7 @@ public:
     * @brief Gets the output slew rate of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<gpio_slew_rate, size()>
+   [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<GpioSlewRate, size()>
    {
       return pad_group_type::get_slew_rate();
    }
@@ -388,9 +389,9 @@ public:
    /**
     * @brief Sets the output drive strength of every pad.
     * @param drive The drive strength.
-    * @see gpio_drive_strength
+    * @see GpioDriveStrength
     */
-   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
       pad_group_type::set_drive_strength(drive);
    }
@@ -399,8 +400,7 @@ public:
     * @brief Gets the output drive strength of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_drive_strength() noexcept
-      -> std::array<gpio_drive_strength, size()>
+   [[nodiscard]] static auto get_drive_strength() noexcept -> std::array<GpioDriveStrength, size()>
    {
       return pad_group_type::get_drive_strength();
    }

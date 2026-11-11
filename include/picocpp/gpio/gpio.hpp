@@ -55,7 +55,7 @@ enum class gpio_output : bool
  * are resolved at compile time and most operations compile to one or two instructions.
  *
  * Direction and output level use the GPIO coprocessor on RP2350 and the SIO registers on
- * RP2040. They only affect the pin while gpio_function::sio is selected. The @c *_if functions
+ * RP2040. They only affect the pin while GpioFunction::sio is selected. The @c *_if functions
  * act only when their condition is true; on RP2350 each is a single branch-free coprocessor
  * instruction.
  *
@@ -94,22 +94,22 @@ public:
    /**
     * @brief Prepares the pin for use as a software-controlled GPIO.
     *
-    * Sets the direction to input and the output level to low, then selects gpio_function::sio.
+    * Sets the direction to input and the output level to low, then selects GpioFunction::sio.
     * Setting the level low first means a later switch to output starts low.
     */
    static auto init() noexcept -> void
    {
       set_direction_input();
       output_low();
-      set_function(gpio_function::sio);
+      set_function(GpioFunction::sio);
    }
 
    /**
-    * @brief Disconnects the pin from all peripherals by selecting gpio_function::none.
+    * @brief Disconnects the pin from all peripherals by selecting GpioFunction::none.
     *
     * Pad settings such as pulls are left unchanged.
     */
-   static auto deinit() noexcept -> void { set_function(gpio_function::none); }
+   static auto deinit() noexcept -> void { set_function(GpioFunction::none); }
 
    // ------------------------------------------------------------------------------------
    // Function
@@ -119,9 +119,9 @@ public:
     * @brief Gets the function currently selected for the pin.
     * @return The selected function.
     */
-   [[nodiscard]] static auto get_function() noexcept -> gpio_function
+   [[nodiscard]] static auto get_function() noexcept -> GpioFunction
    {
-      return static_cast<gpio_function>(
+      return static_cast<GpioFunction>(
          (io_bank0_hw->io[Index].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >>
          IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
    }
@@ -137,7 +137,7 @@ public:
     * @param function The function to select. Each function is only available on certain pins;
     *                 see the GPIO function table in the datasheet.
     */
-   static auto set_function(gpio_function function) noexcept -> void
+   static auto set_function(GpioFunction function) noexcept -> void
    {
       // Set input enable on, output disable off
       GpioPad<Index>::enable_input();
@@ -421,23 +421,23 @@ public:
     * @param pull The pull configuration.
     * @see GpioPad::set_pull
     */
-   static auto set_pull(gpio_pull pull) noexcept -> void { pad_type::set_pull(pull); }
+   static auto set_pull(GpioPull pull) noexcept -> void { pad_type::set_pull(pull); }
 
    /**
     * @brief Gets the pad's pull resistor configuration.
     * @return The current pull configuration.
     */
-   [[nodiscard]] static auto get_pull() noexcept -> gpio_pull { return pad_type::get_pull(); }
+   [[nodiscard]] static auto get_pull() noexcept -> GpioPull { return pad_type::get_pull(); }
 
    /**
     * @brief Checks whether the pull-up is enabled.
-    * @return True for gpio_pull::up and gpio_pull::bus_keep.
+    * @return True for GpioPull::up and GpioPull::bus_keep.
     */
    [[nodiscard]] static auto is_pulled_up() noexcept -> bool { return pad_type::is_pulled_up(); }
 
    /**
     * @brief Checks whether the pull-down is enabled.
-    * @return True for gpio_pull::down and gpio_pull::bus_keep.
+    * @return True for GpioPull::down and GpioPull::bus_keep.
     */
    [[nodiscard]] static auto is_pulled_down() noexcept -> bool
    {
@@ -469,16 +469,13 @@ public:
     * @param slew The slew rate.
     * @see gpio_slew_rate
     */
-   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
-   {
-      pad_type::set_slew_rate(slew);
-   }
+   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void { pad_type::set_slew_rate(slew); }
 
    /**
     * @brief Gets the output slew rate.
     * @return The current slew rate.
     */
-   [[nodiscard]] static auto get_slew_rate() noexcept -> gpio_slew_rate
+   [[nodiscard]] static auto get_slew_rate() noexcept -> GpioSlewRate
    {
       return pad_type::get_slew_rate();
    }
@@ -486,9 +483,9 @@ public:
    /**
     * @brief Sets the output drive strength.
     * @param drive The drive strength.
-    * @see gpio_drive_strength
+    * @see GpioDriveStrength
     */
-   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
       pad_type::set_drive_strength(drive);
    }
@@ -497,7 +494,7 @@ public:
     * @brief Gets the output drive strength.
     * @return The current drive strength.
     */
-   [[nodiscard]] static auto get_drive_strength() noexcept -> gpio_drive_strength
+   [[nodiscard]] static auto get_drive_strength() noexcept -> GpioDriveStrength
    {
       return pad_type::get_drive_strength();
    }

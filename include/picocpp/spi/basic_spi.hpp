@@ -439,7 +439,7 @@ public:
     */
    template <std::size_t N, std::ranges::input_range R>
    auto transfer_n(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
-      requires spi_data_range<R> && std::ranges::sized_range<R>
+      requires spi_data_range<R>
    {
       auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
       transfer(tx_data | std::views::take(N), rx_data.begin());

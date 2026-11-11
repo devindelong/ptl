@@ -20,9 +20,9 @@ namespace picocpp
  * @brief Peripheral functions that can be selected for a bank 0 GPIO on RP2040.
  *
  * Each function is only available on certain pins; see the GPIO function table in the
- * RP2040 datasheet. Use the gpio_function alias rather than naming this type directly.
+ * RP2040 datasheet. Use the GpioFunction alias rather than naming this type directly.
  */
-enum class gpio_function_rp2040 : GpioRegister
+enum class GpioFunction_rp2040 : GpioRegister
 {
    xip = GPIO_FUNC_XIP,   ///< XIP (function 0)
    spi = GPIO_FUNC_SPI,   ///< SPI0 or SPI1, depending on the pin
@@ -40,7 +40,7 @@ enum class gpio_function_rp2040 : GpioRegister
 /**
  * @brief The GPIO function enum for the target chip.
  */
-using gpio_function = gpio_function_rp2040;
+using GpioFunction = GpioFunction_rp2040;
 
 #endif // PICO_RP2040
 
@@ -49,9 +49,9 @@ using gpio_function = gpio_function_rp2040;
  * @brief Peripheral functions that can be selected for a bank 0 GPIO on RP2350.
  *
  * Each function is only available on certain pins; see the GPIO function table in the
- * RP2350 datasheet. Use the gpio_function alias rather than naming this type directly.
+ * RP2350 datasheet. Use the GpioFunction alias rather than naming this type directly.
  */
-enum class gpio_function_rp2350 : GpioRegister
+enum class GpioFunction_rp2350 : GpioRegister
 {
    hstx = GPIO_FUNC_HSTX,       ///< HSTX high-speed serial transmit (GPIOs 12 to 19)
    spi = GPIO_FUNC_SPI,         ///< SPI0 or SPI1, depending on the pin
@@ -73,7 +73,7 @@ enum class gpio_function_rp2350 : GpioRegister
 /**
  * @brief The GPIO function enum for the target chip.
  */
-using gpio_function = gpio_function_rp2350;
+using GpioFunction = GpioFunction_rp2350;
 
 #endif // PICO_RP2350
 

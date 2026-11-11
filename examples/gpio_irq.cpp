@@ -48,7 +48,7 @@ int main()
    sleep_ms(2000); // Give USB serial time to connect.
 
    button::init();
-   button::set_pull(picocpp::gpio_pull::up);
+   button::set_pull(picocpp::GpioPull::up);
 
    // Self-test: the callback should run exactly once.
    button::set_irq_callback(on_forced);

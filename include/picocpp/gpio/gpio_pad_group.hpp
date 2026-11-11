@@ -135,13 +135,13 @@ public:
     * @brief Sets the pull resistors of every pad.
     * @param pull The pull configuration.
     */
-   static auto set_pull(gpio_pull pull) noexcept -> void { (GpioPad<Gpios>::set_pull(pull), ...); }
+   static auto set_pull(GpioPull pull) noexcept -> void { (GpioPad<Gpios>::set_pull(pull), ...); }
 
    /**
     * @brief Gets the pull resistor configuration of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_pull() noexcept -> std::array<gpio_pull, size()>
+   [[nodiscard]] static auto get_pull() noexcept -> std::array<GpioPull, size()>
    {
       return {GpioPad<Gpios>::get_pull()...};
    }
@@ -202,7 +202,7 @@ public:
     * @brief Sets the output slew rate of every pad.
     * @param slew The slew rate.
     */
-   static auto set_slew_rate(gpio_slew_rate slew) noexcept -> void
+   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void
    {
       (GpioPad<Gpios>::set_slew_rate(slew), ...);
    }
@@ -211,7 +211,7 @@ public:
     * @brief Gets the output slew rate of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<gpio_slew_rate, size()>
+   [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<GpioSlewRate, size()>
    {
       return {GpioPad<Gpios>::get_slew_rate()...};
    }
@@ -224,7 +224,7 @@ public:
     * @brief Sets the output drive strength of every pad.
     * @param drive The drive strength.
     */
-   static auto set_drive_strength(gpio_drive_strength drive) noexcept -> void
+   static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
       (GpioPad<Gpios>::set_drive_strength(drive), ...);
    }
@@ -233,8 +233,7 @@ public:
     * @brief Gets the output drive strength of every pad.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto get_drive_strength() noexcept
-      -> std::array<gpio_drive_strength, size()>
+   [[nodiscard]] static auto get_drive_strength() noexcept -> std::array<GpioDriveStrength, size()>
    {
       return {GpioPad<Gpios>::get_drive_strength()...};
    }
