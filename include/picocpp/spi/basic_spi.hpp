@@ -33,7 +33,7 @@ namespace picocpp
 template <typename T>
 concept spi_data_frame =
    std::same_as<T, std::byte> ||
-   (std::unsigned_integral<T> && !std::same_as<T, bool> && (sizeof(T) >= 1 || sizeof(T) <= 2));
+   (std::unsigned_integral<T> && !std::same_as<T, bool> && (sizeof(T) == 1 || sizeof(T) == 2));
 
 /**
  * @brief A rnage of @c spi_data_frame types.
@@ -85,17 +85,17 @@ public:
     * @brief Gets a reference to the HW register struct.
     * @return The SPI register struct.
     */
-   [[nodiscard]] auto hw() const noexcept -> spi_hw_t&
+   [[nodiscard]] static auto hw() noexcept -> spi_hw_t&
    {
       return *reinterpret_cast<spi_hw_t*>(Address);
    }
 
-   [[nodiscard]] auto address() const noexcept -> std::uint32_t { return Address; }
+   [[nodiscard]] static auto address() noexcept -> std::uint32_t { return Address; }
 
    /**
     * @brief Configures the SPI mode (master/controller, slave/peripheral)
     */
-   auto set_mode(SpiMode mode) noexcept -> void
+   static auto set_mode(SpiMode mode) noexcept -> void
    {
       switch (mode)
       {
@@ -112,19 +112,19 @@ public:
     * @brief Enables the SPI module.
     * @detail Sets the SSE register bits to 1.
     */
-   auto enable() noexcept -> void { atomic_register_set(hw().cr1, SPI_SSPCR1_SSE_BITS); }
+   static auto enable() noexcept -> void { atomic_register_set(hw().cr1, SPI_SSPCR1_SSE_BITS); }
 
    /**
     * @brief Disables the SPI module.
     * @details Sets the SSE register bits to 0.
     */
-   auto disable() noexcept -> void { atomic_register_clear(hw().cr1, SPI_SSPCR1_SSE_BITS); }
+   static auto disable() noexcept -> void { atomic_register_clear(hw().cr1, SPI_SSPCR1_SSE_BITS); }
 
    /**
     * @brief Checks if the SPI module is enabled.
     * @return True if enabled, false if disabled.
     */
-   [[nodiscard]] auto enabled() noexcept -> bool
+   [[nodiscard]] static auto enabled() noexcept -> bool
    {
       return static_cast<bool>(hw().cr1 & SPI_SSPCR1_SSE_BITS);
    }
@@ -133,7 +133,7 @@ public:
     * @brief Enables RX and TX DMA.
     * @note This is enabled after init.
     */
-   auto enable_dma() noexcept -> void
+   static auto enable_dma() noexcept -> void
    {
       atomic_register_set(hw().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
    }
@@ -142,7 +142,7 @@ public:
     * @brief Disables RX and TX DMA.
     * @note This is enabled after init.
     */
-   auto disable_dma() noexcept -> void
+   static auto disable_dma() noexcept -> void
    {
       atomic_register_clear(hw().dmacr, SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS);
    }
@@ -152,14 +152,17 @@ public:
     * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
     * shifter internally.
     */
-   auto enable_loopback() noexcept -> void { atomic_register_set(hw().cr1, SPI_SSPCR1_LBM_BITS); }
+   static auto enable_loopback() noexcept -> void
+   {
+      atomic_register_set(hw().cr1, SPI_SSPCR1_LBM_BITS);
+   }
 
    /**
     * @brief Disables loopback mode.
     * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
     * shifter internally.
     */
-   auto disable_loopback() noexcept -> void
+   static auto disable_loopback() noexcept -> void
    {
       atomic_register_clear(hw().cr1, SPI_SSPCR1_LBM_BITS);
    }
@@ -168,10 +171,10 @@ public:
     * @brief Gets the current baud rate.
     * @return The baud rate.
     */
-   [[nodiscard]] auto baudrate(std::uint32_t clock_freq) noexcept -> std::uint32_t
+   [[nodiscard]] static auto baudrate(std::uint32_t clock_freq) noexcept -> std::uint32_t
    {
       auto prescale = hw().cpsr;
-      auto scr = (hw().cr1 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
+      auto scr = (hw().cr0 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
       return calc_baudrate(clock_freq, prescale, scr);
    }
 
@@ -180,7 +183,7 @@ public:
     * @details This must be in the range [4, 16].
     * @param num_bits The number of bits per data frame.
     */
-   auto set_data_bits(std::uint8_t num_bits) noexcept -> void
+   static auto set_data_bits(std::uint8_t num_bits) noexcept -> void
    {
       assert(num_bits >= 4 && num_bits <= 16);
       write_register_masked(hw().cr0, num_bits - 1, SPI_SSPCR0_DSS_BITS);
@@ -191,7 +194,7 @@ public:
     * @param cpol Clock polarity.
     * @param Clock phase.
     */
-   auto set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
+   static auto set_clock(SpiClockPolarity cpol, SpiClockPhase cpha) noexcept -> void
    {
       auto cpol_val = std::to_underlying(cpol) << SPI_SSPCR0_SPO_LSB;
       auto cpha_val = std::to_underlying(cpha) << SPI_SSPCR0_SPH_LSB;
@@ -206,7 +209,8 @@ public:
     *
     * @return The actual configured baud rate.
     */
-   auto set_baudrate(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept -> std::uint32_t
+   static auto set_baudrate(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
+      -> std::uint32_t
    {
       auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
 
@@ -226,7 +230,7 @@ public:
     *
     * @return True if busy, false otherwise.
     */
-   [[nodiscard]] auto busy() const noexcept -> bool
+   [[nodiscard]] static auto busy() noexcept -> bool
    {
       return static_cast<bool>(hw().sr & SPI_SSPSR_BSY_BITS);
    }
@@ -235,7 +239,7 @@ public:
     * @brief Check if the transmit FIFO/buffer is full.
     * @return True if full, false otherwise.
     */
-   [[nodiscard]] auto transmit_buffer_full() const noexcept -> bool
+   [[nodiscard]] static auto transmit_buffer_full() noexcept -> bool
    {
       // SPI_SSPSR_TNF_BITS [RO]: Transmit FIFO Not Full.
       return not static_cast<bool>(hw().sr & SPI_SSPSR_TNF_BITS);
@@ -245,7 +249,7 @@ public:
     * @brief Check if the transmit FIFO/buffer is empty.
     * @return True if empty, false otherwise.
     */
-   [[nodiscard]] auto transmit_buffer_empty() const noexcept -> bool
+   [[nodiscard]] static auto transmit_buffer_empty() noexcept -> bool
    {
       // SPI_SSPSR_TFE_BITS [RO]: Transmit FIFO Empty.
       return static_cast<bool>(hw().sr & SPI_SSPSR_TFE_BITS);
@@ -255,7 +259,7 @@ public:
     * @brief Check if the receive FIFO/buffer is full.
     * @return True if full, false otherwise.
     */
-   [[nodiscard]] auto receive_buffer_full() const noexcept -> bool
+   [[nodiscard]] static auto receive_buffer_full() noexcept -> bool
    {
       // SPI_SSPSR_RFF_BITS [RO]: Receive FIFO Full.
       return static_cast<bool>(hw().sr & SPI_SSPSR_RFF_BITS);
@@ -265,7 +269,7 @@ public:
     * @brief Check if the receive FIFO/buffer is empty.
     * @return True if empty, false otherwise.
     */
-   [[nodiscard]] auto receive_buffer_empty() const noexcept -> bool
+   [[nodiscard]] static auto receive_buffer_empty() noexcept -> bool
    {
       // SPI_SSPSR_RNE_BITS [RO]: Receiver FIFO Not Empty.
       return not static_cast<bool>(hw().sr & SPI_SSPSR_RNE_BITS);
@@ -276,7 +280,7 @@ public:
     * @param value The data frame to write.
     */
    template <spi_data_frame T>
-   auto write_raw(T value) noexcept -> void
+   static auto write_raw(T value) noexcept -> void
    {
       hw().dr = to_register_(value);
    }
@@ -286,7 +290,7 @@ public:
     * @return The data frame read from the register.
     */
    template <spi_data_frame T>
-   auto read_raw() noexcept -> T
+   static auto read_raw() noexcept -> T
    {
       return from_register_<T>(hw().dr);
    }
@@ -300,7 +304,7 @@ public:
     * @return True if the TX FIFO is not full, otherwise false.
     */
    template <spi_data_frame T>
-   auto try_write(T value) noexcept -> bool
+   static auto try_write(T value) noexcept -> bool
    {
       if (not transmit_buffer_full())
       {
@@ -319,7 +323,7 @@ public:
     * @return True if the RX FIFO is not empty, otherwise false.
     */
    template <spi_data_frame T>
-   [[nodiscard]] auto try_read(T& out) noexcept -> bool
+   [[nodiscard]] static auto try_read(T& out) noexcept -> bool
    {
       if (not receive_buffer_empty())
       {
@@ -337,7 +341,7 @@ public:
     * @return If the RX FIFO is not empty, an optional containing the data frame. Otherwise nullopt.
     */
    template <spi_data_frame T>
-   [[nodiscard]] auto try_read() noexcept -> std::optional<T>
+   [[nodiscard]] static auto try_read() noexcept -> std::optional<T>
    {
       if (not receive_buffer_empty())
       {
@@ -352,7 +356,7 @@ public:
     * @param rx_value The dataframe to receive.
     */
    template <spi_data_frame T>
-   auto transfer(T tx_value, T& rx_value) noexcept -> void
+   static auto transfer(T tx_value, T& rx_value) noexcept -> void
    {
       while (not try_write(tx_value))
          ;
@@ -366,7 +370,7 @@ public:
     * @return The received dataframe.
     */
    template <spi_data_frame T>
-   [[nodiscard]] auto transfer(T tx_value) noexcept -> T
+   [[nodiscard]] static auto transfer(T tx_value) noexcept -> T
    {
       auto rx_value = T{};
       transfer(tx_value, rx_value);
@@ -378,7 +382,7 @@ public:
     * @param value The dataframe to transmit.
     */
    template <spi_data_frame T>
-   auto write(T value) noexcept -> void
+   static auto write(T value) noexcept -> void
    {
       std::ignore = transfer(value);
    }
@@ -389,7 +393,7 @@ public:
     * @return The received dataframe.
     */
    template <spi_data_frame T>
-   [[nodiscard]] auto read(T dummy_tx_value) noexcept -> T
+   [[nodiscard]] static auto read(T dummy_tx_value) noexcept -> T
    {
       return transfer(dummy_tx_value);
    }
@@ -402,7 +406,7 @@ public:
     * @note The size of tx_data must equal the size of rx_data.
     */
    template <std::ranges::input_range R, std::weakly_incrementable O>
-   auto transfer(R&& tx_data, O rx_out_it) noexcept -> O
+   static auto transfer(R&& tx_data, O rx_out_it) noexcept -> O
       requires spi_data_range<R> && std::indirectly_writable<O, std::ranges::range_value_t<R>>
    {
       auto tx_it = std::ranges::begin(tx_data);
@@ -438,7 +442,7 @@ public:
     * @return An array containing the received data frames.
     */
    template <std::size_t N, std::ranges::input_range R>
-   auto transfer_n(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
+   static auto transfer_n(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
       requires spi_data_range<R>
    {
       auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
@@ -451,7 +455,7 @@ public:
     * @param tx_data The data frames to write.
     */
    template <std::ranges::input_range R>
-   auto write(R&& tx_data) noexcept -> void
+   static auto write(R&& tx_data) noexcept -> void
       requires spi_data_range<R>
    {
       transfer(tx_data, null_inserter);
@@ -463,7 +467,7 @@ public:
     * @param repeated_tx_data A TX data frame to repeatedly write.
     */
    template <std::ranges::sized_range R>
-   auto read(R&& rx_data, std::ranges::range_value_t<R> repeated_tx_data) noexcept -> void
+   static auto read(R&& rx_data, std::ranges::range_value_t<R> repeated_tx_data) noexcept -> void
       requires spi_data_range<R> && std::ranges::output_range<R, std::ranges::range_value_t<R>>
    {
       transfer(
@@ -479,7 +483,7 @@ public:
     * must pass std::uint8_t{0xFF} to read 8-bit data frames.
     */
    template <std::size_t N, spi_data_frame T>
-   auto read_n(T repeated_tx_data) noexcept -> std::array<T, N>
+   static auto read_n(T repeated_tx_data) noexcept -> std::array<T, N>
    {
       auto result = std::array<T, N>{};
       transfer(std::views::repeat(repeated_tx_data, N), std::ranges::begin(result));
@@ -527,11 +531,12 @@ private:
     *
     * @return A pair of clock dividers [prescale, scr].
     */
-   [[nodiscard]] auto
+   [[nodiscard]] static auto
    calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
       -> std::pair<std::uint32_t, std::uint32_t>
    {
-      assert((baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= freq_in / 2u));
+      assert(
+         (baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= clock_freq / 2u));
 
       auto clock_freq_64 = static_cast<std::uint64_t>(clock_freq);
       auto baud_rate_64 = static_cast<std::uint64_t>(baudrate);

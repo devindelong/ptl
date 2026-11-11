@@ -9,16 +9,19 @@
 
 #pragma once
 
+#include "picocpp/resets/resets.hpp"
 #include "picocpp/spi/basic_spi.hpp"
+#include "picocpp/system.hpp"
 
 #include <hardware/clocks.h>
 #include <hardware/regs/addressmap.h>
-#include <hardware/resets.h>
 #include <hardware/structs/spi.h>
 
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
+#include <utility>
 
 namespace picocpp
 {
@@ -93,62 +96,135 @@ struct SpiConfig
 };
 
 /**
- * @brief A C++ interface to the SPI hardware module.
+ * @brief The type used for SPI instance numbers.
  */
-template <std::ptrdiff_t Address>
-class SpiController : public BasicSpi<Address>
+using SpiIndex = std::uint32_t;
+
+/**
+ * @brief Checks if the SPI index is within the valid range.
+ * @tparam Index The SPI instance number.
+ */
+template <SpiIndex Index>
+concept valid_spi_index = std::cmp_less(Index, system::num_spis);
+
+namespace detail
 {
+/**
+ * @brief Gets the register block base address of an SPI instance.
+ *
+ * Only SPI0 and SPI1 are specialized, so any other index fails to compile.
+ *
+ * @tparam Index The SPI instance number.
+ */
+template <SpiIndex Index>
+struct spi_address;
+
+template <>
+struct spi_address<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
+{
+};
+
+template <>
+struct spi_address<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
+{
+};
+
+/**
+ * @brief The register block base address of an SPI instance.
+ * @tparam Index The SPI instance number.
+ */
+template <SpiIndex Index>
+inline constexpr auto spi_address_v = spi_address<Index>::value;
+
+/**
+ * @brief Gets the RESETS block bit of an SPI instance.
+ *
+ * Only SPI0 and SPI1 are specialized, so any other index fails to compile.
+ *
+ * @tparam Index The SPI instance number.
+ */
+template <SpiIndex Index>
+struct spi_reset_block;
+
+template <>
+struct spi_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
+{
+};
+
+template <>
+struct spi_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
+{
+};
+
+/**
+ * @brief The RESETS block bit of an SPI instance.
+ * @tparam Index The SPI instance number.
+ */
+template <SpiIndex Index>
+inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
+} // namespace detail
+
+/**
+ * @brief A C++ interface to the SPI hardware module.
+ *
+ * @code
+ * constinit auto spi = picocpp::Spi<0>{};
+ *
+ * spi.init();
+ * spi.enable();
+ * @endcode
+ *
+ * @tparam Index The SPI instance number (0 for SPI0, 1 for SPI1).
+ */
+template <SpiIndex Index>
+   requires valid_spi_index<Index>
+class Spi : public BasicSpi<detail::spi_address_v<Index>>
+{
+   // The register-level SPI interface this controller builds on.
+   using basic_spi_type = BasicSpi<detail::spi_address_v<Index>>;
+
+   // The RESETS block bit for this SPI instance.
+   using resets_type = Resets<detail::spi_reset_block_v<Index>>;
 
 public:
    /**
     * @brief Initializes and configures the SPI module.
     * @detail This must be called once after boot.
     */
-   auto init(SpiConfig const& config = {}) -> void
+   static auto init(SpiConfig const& config = {}) -> void
    {
-      assert_reset();
-      deassert_reset();
+      resets_type::restart();
       configure(config);
-      BasicSpi<Address>::enable_dma();
+      basic_spi_type::enable_dma();
    }
 
    /**
     * @brief Reconfigure the SPI module with different settings.
     */
-   auto configure(SpiConfig const& config) -> void
+   static auto configure(SpiConfig const& config) -> void
    {
       set_baudrate(config.baudrate_hz);
-      BasicSpi<Address>::set_clock(config.cpol, config.cpha);
-      BasicSpi<Address>::set_data_bits(config.data_bits);
+      basic_spi_type::set_clock(config.cpol, config.cpha);
+      basic_spi_type::set_data_bits(config.data_bits);
    }
 
    /**
     * @brief Disabled the SPI module and asserts its reset state.
     */
-   auto clear() noexcept -> void
+   static auto clear() noexcept -> void
    {
-      BasicSpi<Address>::disable();
-      BasicSpi<Address>::disable_dma();
-      assert_reset();
+      basic_spi_type::disable();
+      basic_spi_type::disable_dma();
+      resets_type::hold();
    }
-
-   /**
-    * @brief Puts the SPI module into a reset state.
-    */
-   auto assert_reset() noexcept -> void { reset_block_num(get_reset_block_()); }
-
-   /**
-    * @brief Take the SPI module out of a reset state.
-    */
-   auto deassert_reset() noexcept -> void { unreset_block_num_wait_blocking(get_reset_block_()); }
 
    /**
     * @brief Gets the current baud rate.
     * @return The baud rate.
     */
-   [[nodiscard]] auto baudrate() noexcept -> std::uint32_t
+   [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
-      return baudrate(clock_get_hz(clk_peri));
+      return basic_spi_type::baudrate(clock_get_hz(clk_peri));
    }
 
    /**
@@ -158,23 +234,10 @@ public:
     *
     * @return The actual configured baud rate.
     */
-   auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
+   static auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      return BasicSpi<Address>::set_baudrate(baudrate, clock_get_hz(clk_peri));
-   }
-
-private:
-   /**
-    * @brief Gets the hardware reset block for the SPI instance.
-    */
-   [[nodiscard]] constexpr auto get_reset_block_() noexcept -> std::uint32_t
-   {
-      return static_cast<std::uint32_t>(
-         BasicSpi<Address>::address() == SPI0_BASE ? RESET_SPI0 : RESET_SPI1);
+      return basic_spi_type::set_baudrate(baudrate, clock_get_hz(clk_peri));
    }
 };
-
-inline constinit auto spi_controller_0 = SpiController<SPI0_BASE>{};
-inline constinit auto spi_controller_1 = SpiController<SPI1_BASE>{};
 
 } // namespace picocpp

@@ -18,6 +18,8 @@
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 
+constinit auto spi0 = picocpp::Spi<0>{};
+
 constinit auto spi0_cs_pin = picocpp::Gpio<12>{};
 constinit auto spi0_rst_pin = picocpp::Gpio<11>{};
 
@@ -48,9 +50,9 @@ auto init_pins() noexcept -> void
 auto init_spi() noexcept -> void
 {
    // Change settings while not enabled.
-   picocpp::spi_controller_0.init();
+   spi0.init();
    // Must enable before use.
-   picocpp::spi_controller_0.enable();
+   spi0.enable();
 }
 
 static void rfm95_reset()
@@ -65,8 +67,8 @@ static uint8_t rfm95_read_register(std::uint8_t addr)
 {
    auto scoped_gpio = picocpp::ScopedGpio<12>{};
    // spi0_cs_pin.set_output_low();
-   picocpp::spi_controller_0.write(addr);
-   auto val = picocpp::spi_controller_0.read(std::uint8_t{0x00});
+   spi0.write(addr);
+   auto val = spi0.read(std::uint8_t{0x00});
    // spi0_cs_pin.set_output_high();
 
    return val;

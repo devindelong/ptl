@@ -101,7 +101,8 @@ inline constexpr auto num_adc_channels = std::size_t{NUM_ADC_CHANNELS};
 #endif
 
 #ifdef NUM_RESETS
-inline constexpr auto num_resets = std::size_t{NUM_RESETS};
+// NUM_RESETS is the highest reset block number, not the number of blocks.
+inline constexpr auto num_resets = std::size_t{NUM_RESETS} + 1;
 #endif
 
 #ifdef NUM_BANK0_GPIOS
