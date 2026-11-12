@@ -18,7 +18,6 @@
 #include <hardware/structs/spi.h>
 
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -96,19 +95,12 @@ struct SpiConfig
 };
 
 /**
- * @brief The type used for SPI instance numbers.
- */
-using SpiIndex = std::uint32_t;
-
-/**
  * @brief Checks if the SPI index is within the valid range.
  * @tparam Index The SPI instance number.
  */
-template <SpiIndex Index>
+template <std::size_t Index>
 concept valid_spi_index = std::cmp_less(Index, system::num_spis);
 
-namespace detail
-{
 /**
  * @brief Gets the register block base address of an SPI instance.
  *
@@ -116,16 +108,16 @@ namespace detail
  *
  * @tparam Index The SPI instance number.
  */
-template <SpiIndex Index>
-struct spi_address;
+template <std::size_t Index>
+struct spi_hardware_address;
 
 template <>
-struct spi_address<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
+struct spi_hardware_address<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
 {
 };
 
 template <>
-struct spi_address<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
+struct spi_hardware_address<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
 {
 };
 
@@ -133,36 +125,8 @@ struct spi_address<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
  * @brief The register block base address of an SPI instance.
  * @tparam Index The SPI instance number.
  */
-template <SpiIndex Index>
-inline constexpr auto spi_address_v = spi_address<Index>::value;
-
-/**
- * @brief Gets the RESETS block bit of an SPI instance.
- *
- * Only SPI0 and SPI1 are specialized, so any other index fails to compile.
- *
- * @tparam Index The SPI instance number.
- */
-template <SpiIndex Index>
-struct spi_reset_block;
-
-template <>
-struct spi_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
-{
-};
-
-template <>
-struct spi_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
-{
-};
-
-/**
- * @brief The RESETS block bit of an SPI instance.
- * @tparam Index The SPI instance number.
- */
-template <SpiIndex Index>
-inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
-} // namespace detail
+template <std::size_t Index>
+inline constexpr auto spi_hardware_address_v = spi_hardware_address<Index>::value;
 
 /**
  * @brief A C++ interface to the SPI hardware module.
@@ -176,15 +140,15 @@ inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
  *
  * @tparam Index The SPI instance number (0 for SPI0, 1 for SPI1).
  */
-template <SpiIndex Index>
+template <std::size_t Index>
    requires valid_spi_index<Index>
-class Spi : public BasicSpi<detail::spi_address_v<Index>>
+class Spi : public BasicSpi<spi_hardware_address_v<Index>>
 {
    // The register-level SPI interface this controller builds on.
-   using basic_spi_type = BasicSpi<detail::spi_address_v<Index>>;
+   using basic_spi_type = BasicSpi<spi_hardware_address_v<Index>>;
 
    // The RESETS block bit for this SPI instance.
-   using resets_type = Resets<detail::spi_reset_block_v<Index>>;
+   using resets_type = SpiReset<Index>;
 
 public:
    /**

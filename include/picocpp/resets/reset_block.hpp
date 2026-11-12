@@ -132,4 +132,58 @@ concept valid_reset_block = std::to_underlying(Block) < ResetRegister{RESET_COUN
 template <ResetBlock... Blocks>
 concept all_valid_reset_blocks = (... and valid_reset_block<Blocks>);
 
+/**
+ * @brief Gets the RESETS block bit of an SPI instance.
+ *
+ * Only SPI0 and SPI1 are specialized, so any other index fails to compile.
+ *
+ * @tparam Index The SPI instance number.
+ */
+template <std::size_t Index>
+struct spi_reset_block;
+
+template <>
+struct spi_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
+{
+};
+
+template <>
+struct spi_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
+{
+};
+
+/**
+ * @brief The RESETS block bit of an SPI instance.
+ * @tparam Index The SPI instance number.
+ */
+template <std::size_t Index>
+inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
+
+/**
+ * @brief Gets the RESETS block bit of an I2C instance.
+ *
+ * Only I2C0 and I2C1 are specialized, so any other index fails to compile.
+ *
+ * @tparam Index The I2C instance number.
+ */
+template <std::size_t Index>
+struct i2c_reset_block;
+
+template <>
+struct i2c_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::i2c0>
+{
+};
+
+template <>
+struct i2c_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
+{
+};
+
+/**
+ * @brief The RESETS block bit of an I2C instance.
+ * @tparam Index The I2C instance number.
+ */
+template <std::size_t Index>
+inline constexpr auto i2c_reset_block_v = i2c_reset_block<Index>::value;
+
 } // namespace picocpp

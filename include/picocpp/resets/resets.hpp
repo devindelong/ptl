@@ -183,4 +183,10 @@ public:
    }
 };
 
+template <std::size_t Index>
+using SpiReset = Resets<spi_reset_block_v<Index>>;
+
+template <std::size_t Index>
+using I2cReset = Resets<i2c_reset_block_v<Index>>;
+
 } // namespace picocpp
