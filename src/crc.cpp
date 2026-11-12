@@ -7,11 +7,11 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/crc.hpp"
+#include "ptl/crc.hpp"
 
 #include <cstddef>
 
-namespace picocpp
+namespace ptl
 {
 
 }

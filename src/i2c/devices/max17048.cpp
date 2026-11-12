@@ -7,17 +7,17 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/i2c/devices/max17048.hpp"
-#include "picocpp/bit.hpp"
-#include "picocpp/endian.hpp"
-#include "picocpp/i2c/controller.hpp"
+#include "ptl/i2c/devices/max17048.hpp"
+#include "ptl/bit.hpp"
+#include "ptl/endian.hpp"
+#include "ptl/i2c/controller.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
-namespace picocpp::i2c
+namespace ptl::i2c
 {
 namespace
 {
@@ -299,4 +299,4 @@ auto Max17048::write_register_(std::byte reg, RegisterValue value) noexcept -> E
    return i2c_write_(tx_buffer);
 }
 
-} // namespace picocpp::i2c
+} // namespace ptl::i2c

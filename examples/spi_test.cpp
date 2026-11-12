@@ -7,9 +7,9 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/gpio.hpp"
+#include "ptl/gpio.hpp"
 
-#include "picocpp/spi/spi.hpp"
+#include "ptl/spi/spi.hpp"
 
 #include <boards/sparkfun_thingplus_rp2350.h>
 #include <pico/stdlib.h>
@@ -18,23 +18,23 @@
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 
-constinit auto spi0 = picocpp::Spi<0>{};
+constinit auto spi0 = ptl::Spi<0>{};
 
-constinit auto spi0_cs_pin = picocpp::Gpio<12>{};
-constinit auto spi0_rst_pin = picocpp::Gpio<11>{};
+constinit auto spi0_cs_pin = ptl::Gpio<12>{};
+constinit auto spi0_rst_pin = ptl::Gpio<11>{};
 
-constinit auto spi0_tx_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_TX_PIN>{};
-constinit auto spi0_rx_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_RX_PIN>{};
-constinit auto spi0_sck_gpio = picocpp::Gpio<PICO_DEFAULT_SPI_SCK_PIN>{};
+constinit auto spi0_tx_gpio = ptl::Gpio<PICO_DEFAULT_SPI_TX_PIN>{};
+constinit auto spi0_rx_gpio = ptl::Gpio<PICO_DEFAULT_SPI_RX_PIN>{};
+constinit auto spi0_sck_gpio = ptl::Gpio<PICO_DEFAULT_SPI_SCK_PIN>{};
 
 auto init_pins() noexcept -> void
 {
-   spi0_tx_gpio.set_function(picocpp::GpioFunction::spi);
-   spi0_rx_gpio.set_function(picocpp::GpioFunction::spi);
-   spi0_sck_gpio.set_function(picocpp::GpioFunction::spi);
+   spi0_tx_gpio.set_function(ptl::GpioFunction::spi);
+   spi0_rx_gpio.set_function(ptl::GpioFunction::spi);
+   spi0_sck_gpio.set_function(ptl::GpioFunction::spi);
 
-   spi0_rx_gpio.set_pull(picocpp::GpioPull::none);
-   spi0_tx_gpio.set_pull(picocpp::GpioPull::none);
+   spi0_rx_gpio.set_pull(ptl::GpioPull::none);
+   spi0_tx_gpio.set_pull(ptl::GpioPull::none);
 
    // RFM95W CS pin.
    spi0_cs_pin.init();
@@ -65,7 +65,7 @@ static void rfm95_reset()
 
 static uint8_t rfm95_read_register(std::uint8_t addr)
 {
-   auto scoped_gpio = picocpp::ScopedGpio<12>{};
+   auto scoped_gpio = ptl::ScopedGpio<12>{};
    // spi0_cs_pin.set_output_low();
    spi0.write(addr);
    auto val = spi0.read(std::uint8_t{0x00});

@@ -7,14 +7,14 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/gpio/gpio_irq.hpp"
+#include "ptl/gpio/gpio_irq.hpp"
 
 #include <hardware/irq.h>
 
 #include <ranges>
 #include <utility>
 
-namespace picocpp
+namespace ptl
 {
 
 auto detail::GpioIrqBase::install_handler_() noexcept -> void
@@ -38,7 +38,7 @@ auto detail::GpioIrqBase::install_handler_() noexcept -> void
    }
 }
 
-PICOCPP_TIME_CRITICAL_SECTION(GpioIrqBase, handle_irq)
+PTL_TIME_CRITICAL_SECTION(GpioIrqBase, handle_irq)
 auto detail::GpioIrqBase::handle_irq_() noexcept -> void
 {
    auto& ctrl = core_irq_ctrl_();
@@ -100,4 +100,4 @@ auto detail::GpioIrqBase::handle_irq_() noexcept -> void
    }
 }
 
-} // namespace picocpp
+} // namespace ptl

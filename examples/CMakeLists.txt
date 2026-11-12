@@ -1,7 +1,7 @@
 ################################################################################
 #
 # @file CmakeLists.txt
-# @brief pico-cpp/examples cmake build.
+# @brief ptl/examples cmake build.
 # @author Devin DeLong
 # @date 2025-01-11 (yyyy-mm-dd)
 #
@@ -25,7 +25,7 @@ foreach(SOURCE ${PICO_EXAMPLE_SOURCES})
     hardware_i2c
     hardware_pio
     pico_cyw43_arch_none
-    ${PICO_CPP_LIBRARY})
+    ${PTL_LIBRARY})
   target_compile_features(${SOURCE_NAME} PRIVATE ${PICO_ONE_CXX_VERSION})
 
   # create map/bin/hex file etc.

@@ -13,23 +13,23 @@
 #include <pico/error.h>
 #include <pico/stdlib.h>
 
-#include "picocpp/gpio.hpp"
-#include "picocpp/gpio/gpio_function.hpp"
-#include "picocpp/i2c/controller.hpp"
-#include "picocpp/i2c/devices/max17048.hpp"
+#include "ptl/gpio.hpp"
+#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/i2c/controller.hpp"
+#include "ptl/i2c/devices/max17048.hpp"
 
 constexpr auto TIME_DELAY_MS = 1000;
 
 constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
-constinit auto I2C_SDA_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
-constinit auto I2C_SCL_PIN = picocpp::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
+constinit auto I2C_SDA_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
+constinit auto I2C_SCL_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
 
-auto& i2c_bus = picocpp::i2c::controller_1;
+auto& i2c_bus = ptl::i2c::controller_1;
 
 void init_pins()
 {
-   I2C_SDA_PIN.set_function(picocpp::GpioFunction::i2c);
-   I2C_SCL_PIN.set_function(picocpp::GpioFunction::i2c);
+   I2C_SDA_PIN.set_function(ptl::GpioFunction::i2c);
+   I2C_SCL_PIN.set_function(ptl::GpioFunction::i2c);
 }
 
 int main()
@@ -37,8 +37,8 @@ int main()
    stdio_init_all();
    init_pins();
 
-   i2c_bus.init(picocpp::i2c::BaudRate::fast);
-   auto battery_monitor = picocpp::i2c::Max17048{i2c_bus};
+   i2c_bus.init(ptl::i2c::BaudRate::fast);
+   auto battery_monitor = ptl::i2c::Max17048{i2c_bus};
 
    while (true)
    {

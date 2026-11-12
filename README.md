@@ -1,2 +1,2 @@
-# pico-cpp
+# ptl
 C++ Wrapper for pico-idk

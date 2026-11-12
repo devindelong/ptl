@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/rf/megacode_transmitter.hpp"
+#include "ptl/rf/megacode_transmitter.hpp"
 
 #include <pico/stdlib.h>
 
@@ -17,11 +17,11 @@ int main()
 {
    stdio_init_all();
 
-   auto transmitter = picocpp::MegacodeTransmitter(pio0, 0, 22);
+   auto transmitter = ptl::MegacodeTransmitter(pio0, 0, 22);
 
    // Your 24-bit transmitter code
    // This should be the code from your actual transmitter
-   auto my_code = picocpp::MegacodeTransmitter::make_code(2, 9336, 1); // 0x9123C1;
+   auto my_code = ptl::MegacodeTransmitter::make_code(2, 9336, 1); // 0x9123C1;
 
    while (true)
    {

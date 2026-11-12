@@ -1,7 +1,7 @@
 ################################################################################
 #
 # @file CmakeLists.txt
-# @brief pico-cpp library cmake build.
+# @brief ptl library cmake build.
 # @author Devin DeLong
 # @date 2025-01-11 (yyyy-mm-dd)
 #
@@ -11,20 +11,20 @@
 ################################################################################
 
 # Create header only library.
-file(GLOB_RECURSE PICO_CPP_SOURCES CONFIGURE_DEPENDS "*.cpp" "*.hpp")
-add_library(${PICO_CPP_LIBRARY} STATIC ${PICO_CPP_SOURCES})
+file(GLOB_RECURSE PTL_SOURCES CONFIGURE_DEPENDS "*.cpp" "*.hpp")
+add_library(${PTL_LIBRARY} STATIC ${PTL_SOURCES})
 
  # pull in common dependencies
- target_link_libraries(${PICO_CPP_LIBRARY}
+ target_link_libraries(${PTL_LIBRARY}
    pico_stdlib  # pico-sdk
    hardware_i2c # pico-sdk
    hardware_spi # pico-sdk
  )
 
 # Set the include directory
-target_include_directories(${PICO_CPP_LIBRARY} PUBLIC ${PICO_CPP_INCLUDE_PATH})
+target_include_directories(${PTL_LIBRARY} PUBLIC ${PTL_INCLUDE_PATH})
 
 # C++ version
-target_compile_features(${PICO_CPP_LIBRARY} PUBLIC ${PICO_CPP_CXX_VERSION})
-target_compile_options (${PICO_CPP_LIBRARY} PUBLIC -ffunction-sections -fdata-sections -fno-strict-aliasing)
-target_link_options (${PICO_CPP_LIBRARY} PUBLIC -Wl,--gc-sections)
+target_compile_features(${PTL_LIBRARY} PUBLIC ${PTL_CXX_VERSION})
+target_compile_options (${PTL_LIBRARY} PUBLIC -ffunction-sections -fdata-sections -fno-strict-aliasing)
+target_link_options (${PTL_LIBRARY} PUBLIC -Wl,--gc-sections)

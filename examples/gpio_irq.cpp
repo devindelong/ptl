@@ -12,7 +12,7 @@
 // First runs a self-test that forces an interrupt on the button pin, so the dispatcher can be
 // checked without any wiring. Then counts presses of a button wired from GPIO 14 to ground.
 
-#include "picocpp/gpio/gpio.hpp"
+#include "ptl/gpio/gpio.hpp"
 
 #include <pico/stdlib.h>
 
@@ -20,22 +20,22 @@
 
 namespace
 {
-using button = picocpp::Gpio<14>;
-using event = picocpp::gpio_irq_event;
+using button = ptl::Gpio<14>;
+using event = ptl::gpio_irq_event;
 
 volatile unsigned forced_calls = 0;
 volatile unsigned button_presses = 0;
 
-void on_forced(picocpp::GpioIndex, event, void*)
+void on_forced(ptl::GpioIndex, event, void*)
 {
    // Forced events cannot be acknowledged, so stop forcing or this fires again on return.
    button::unforce_irq();
    forced_calls = forced_calls + 1;
 }
 
-void on_button(picocpp::GpioIndex, event events, void*)
+void on_button(ptl::GpioIndex, event events, void*)
 {
-   if (picocpp::has_any(events, event::edge_fall))
+   if (ptl::has_any(events, event::edge_fall))
    {
       button_presses = button_presses + 1;
    }
@@ -48,7 +48,7 @@ int main()
    sleep_ms(2000); // Give USB serial time to connect.
 
    button::init();
-   button::set_pull(picocpp::GpioPull::up);
+   button::set_pull(ptl::GpioPull::up);
 
    // Self-test: the callback should run exactly once.
    button::set_irq_callback(on_forced);

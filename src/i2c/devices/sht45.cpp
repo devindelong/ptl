@@ -7,12 +7,12 @@
  * @author Devin DeLong
  */
 
-#include "picocpp/i2c/devices/sht45.hpp"
-#include "picocpp/bit.hpp"
-#include "picocpp/crc.hpp"
-#include "picocpp/endian.hpp"
+#include "ptl/i2c/devices/sht45.hpp"
+#include "ptl/bit.hpp"
+#include "ptl/crc.hpp"
+#include "ptl/endian.hpp"
 
-namespace picocpp::i2c
+namespace ptl::i2c
 {
 
 // Command codes from the datasheet.
@@ -93,4 +93,4 @@ auto sht45::i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
    return i2c_controller_.read_blocking_for(address, buffer, 10ms);
 }
 
-} // namespace picocpp::i2c
+} // namespace ptl::i2c
