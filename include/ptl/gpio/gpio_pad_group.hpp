@@ -26,7 +26,7 @@ namespace ptl
  *
  * @tparam Gpios The GPIO numbers in the group. Must contain at least one valid GPIO.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
    requires(all_valid_gpio_indices<Gpios...> and sizeof...(Gpios) > 0)
 class GpioPadGroup
 {
@@ -45,7 +45,7 @@ public:
     * @brief Gets the GPIO numbers in the group.
     * @return The GPIO numbers, in template-argument order.
     */
-   [[nodiscard]] static consteval auto indices() noexcept -> std::array<GpioIndex, size()>
+   [[nodiscard]] static consteval auto indices() noexcept -> std::array<std::size_t, size()>
    {
       return {Gpios...};
    }

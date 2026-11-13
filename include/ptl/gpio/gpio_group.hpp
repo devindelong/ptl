@@ -49,7 +49,7 @@ namespace ptl
  *
  * @tparam Gpios The GPIO numbers in the group. Must contain at least one valid GPIO.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
    requires(all_valid_gpio_indices<Gpios...> and sizeof...(Gpios) > 0)
 class GpioGroup
 {
@@ -120,7 +120,7 @@ public:
     * @brief Gets the GPIO numbers in the group.
     * @return The GPIO numbers, in template-argument order.
     */
-   [[nodiscard]] static consteval auto indices() noexcept -> std::array<GpioIndex, size()>
+   [[nodiscard]] static consteval auto indices() noexcept -> std::array<std::size_t, size()>
    {
       return {Gpios...};
    }
@@ -439,13 +439,13 @@ public:
     * @param events The events to enable. Events that are already enabled stay enabled.
     * @see BasicGpio::enable_irq
     */
-   static auto enable_irq(gpio_irq_event events) noexcept -> void { irq_type::enable(events); }
+   static auto enable_irq(GpioIrqEvent events) noexcept -> void { irq_type::enable(events); }
 
    /**
     * @brief Disables interrupt events for every pin on the calling core.
     * @param events The events to disable. Other events stay enabled.
     */
-   static auto disable_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto disable_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       irq_type::disable(events);
    }
@@ -454,7 +454,7 @@ public:
     * @brief Gets the interrupt events enabled for every pin on the calling core.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto irq_enabled_events() noexcept -> std::array<gpio_irq_event, size()>
+   [[nodiscard]] static auto irq_enabled_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
       return irq_type::enabled_events();
    }
@@ -463,7 +463,7 @@ public:
     * @brief Gets the interrupt events pending for every pin on the calling core.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto pending_irq_events() noexcept -> std::array<gpio_irq_event, size()>
+   [[nodiscard]] static auto pending_irq_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
       return irq_type::pending_events();
    }
@@ -472,7 +472,7 @@ public:
     * @brief Acknowledges edge events for every pin. Level events are ignored.
     * @param events The events to acknowledge.
     */
-   static auto acknowledge_irq(gpio_irq_event events = gpio_irq_event::edge_any) noexcept -> void
+   static auto acknowledge_irq(GpioIrqEvent events = GpioIrqEvent::edge_any) noexcept -> void
    {
       irq_type::acknowledge(events);
    }
@@ -485,13 +485,13 @@ public:
     *
     * @param events The events to force.
     */
-   static auto force_irq(gpio_irq_event events) noexcept -> void { irq_type::force(events); }
+   static auto force_irq(GpioIrqEvent events) noexcept -> void { irq_type::force(events); }
 
    /**
     * @brief Stops forcing interrupt events for every pin on the calling core.
     * @param events The events to stop forcing.
     */
-   static auto unforce_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto unforce_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       irq_type::unforce(events);
    }
@@ -556,7 +556,7 @@ private:
    }
 
    // Same sequence as BasicGpio::set_function, for one pin of the group.
-   template <GpioIndex Index>
+   template <std::size_t Index>
    static auto set_function_(std::uint32_t ctrl) noexcept -> void
    {
       // Set input enable on, output disable off

@@ -17,9 +17,7 @@
 namespace ptl
 {
 
-using GpioRegister = std::uint32_t;
-
-inline constexpr auto gpio_register_bits = std::numeric_limits<GpioRegister>::digits;
+inline constexpr auto gpio_register_bits = std::numeric_limits<std::uint32_t>::digits;
 
 // Constants to check for high register usage.
 inline constexpr auto num_gpio_registers =

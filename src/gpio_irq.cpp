@@ -69,7 +69,7 @@ auto detail::GpioIrqBase::handle_irq_() noexcept -> void
             break;
          }
 
-         // This GPIO's 4 event bits, moved down to bits 3..0 (the gpio_irq_event values).
+         // This GPIO's 4 event bits, moved down to bits 3..0 (the GpioIrqEvent values).
          const auto events = (status >> shift) & event_bits;
 
          // Nothing for this GPIO, but a later GPIO in the register has events (the break above
@@ -85,7 +85,7 @@ auto detail::GpioIrqBase::handle_irq_() noexcept -> void
          io_bank0_hw->intr[index] = events << shift;
 
          // index * 8 + slot.
-         const auto gpio = static_cast<GpioIndex>((index << gpios_per_register_shift) + slot);
+         const auto gpio = static_cast<std::size_t>((index << gpios_per_register_shift) + slot);
 
          // The last register can have slots past the chip's last GPIO (for example GPIOs 30 and
          // 31 on RP2040). Those slots never have events, but check before indexing the table.
@@ -93,7 +93,7 @@ auto detail::GpioIrqBase::handle_irq_() noexcept -> void
          {
             if (const auto entry = callbacks_[gpio]; entry.callback != nullptr)
             {
-               entry.callback(gpio, static_cast<gpio_irq_event>(events), entry.context);
+               entry.callback(gpio, static_cast<GpioIrqEvent>(events), entry.context);
             }
          }
       }

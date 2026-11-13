@@ -47,7 +47,7 @@ template <ResetBlock... Blocks>
 class Resets
 {
    // Mask of all the block bits bitwise or'ed together.
-   static constexpr auto reset_mask_ = bit_mask<ResetRegister>(std::to_underlying(Blocks)...);
+   static constexpr auto reset_mask_ = bit_mask<std::uint32_t>(std::to_underlying(Blocks)...);
 
 public:
    // ------------------------------------------------------------------------------------
@@ -58,7 +58,7 @@ public:
     * @brief Gets the group's bit mask.
     * @return A mask where bit @e n is set for each block @e n in the group.
     */
-   [[nodiscard]] static consteval auto mask() noexcept -> ResetRegister { return reset_mask_; }
+   [[nodiscard]] static consteval auto mask() noexcept -> std::uint32_t { return reset_mask_; }
 
    /**
     * @brief Gets the number of blocks in the group.

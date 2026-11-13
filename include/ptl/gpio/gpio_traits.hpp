@@ -12,6 +12,7 @@
 #include "ptl/gpio/constants.hpp"
 #include "ptl/system.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -23,22 +24,17 @@ namespace ptl
 // ------------------------------------------------------------------------------------
 
 /**
- * @brief The type used for GPIO numbers.
- */
-using GpioIndex = std::uint32_t;
-
-/**
  * @brief Checks if the GPIO index is within the valid range.
  * @tparam Gpio The GPIO number.
  */
-template <GpioIndex Gpio>
+template <std::size_t Gpio>
 concept valid_gpio_index = std::cmp_less(Gpio, system::num_bank0_gpios);
 
 /**
  * @brief Checks if the list of GPIO indeices are within the valid range.
  * @tparam Gpios The GPIO numbers.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 concept all_valid_gpio_indices = (... and valid_gpio_index<Gpios>);
 
 // ------------------------------------------------------------------------------------
@@ -53,7 +49,7 @@ concept all_valid_gpio_indices = (... and valid_gpio_index<Gpios>);
  *
  * @tparam Gpio The GPIO number.
  */
-template <GpioIndex Gpio>
+template <std::size_t Gpio>
    requires valid_gpio_index<Gpio>
 struct GpioTraits
 {
@@ -77,28 +73,28 @@ struct GpioTraits
  * @brief True if at least one GPIO in @p Gpios is in the low register.
  * @tparam Gpios The GPIO numbers.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 inline constexpr auto any_gpio_in_low_register = (... or GpioTraits<Gpios>::in_low_register);
 
 /**
  * @brief True if at least one GPIO in @p Gpios is in the high register.
  * @tparam Gpios The GPIO numbers.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 inline constexpr auto any_gpio_in_high_register = (... or GpioTraits<Gpios>::in_high_register);
 
 /**
  * @brief True if every GPIO in @p Gpios is in the low register.
  * @tparam Gpios The GPIO numbers.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 inline constexpr auto all_gpios_in_low_register = (... and GpioTraits<Gpios>::in_low_register);
 
 /**
  * @brief True if every GPIO in @p Gpios is in the high register.
  * @tparam Gpios The GPIO numbers.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 inline constexpr auto all_gpios_in_high_register = (... and GpioTraits<Gpios>::in_high_register);
 
 } // namespace ptl

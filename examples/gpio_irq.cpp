@@ -21,19 +21,19 @@
 namespace
 {
 using button = ptl::Gpio<14>;
-using event = ptl::gpio_irq_event;
+using event = ptl::GpioIrqEvent;
 
 volatile unsigned forced_calls = 0;
 volatile unsigned button_presses = 0;
 
-void on_forced(ptl::GpioIndex, event, void*)
+void on_forced(std::size_t, event, void*)
 {
    // Forced events cannot be acknowledged, so stop forcing or this fires again on return.
    button::unforce_irq();
    forced_calls = forced_calls + 1;
 }
 
-void on_button(ptl::GpioIndex, event events, void*)
+void on_button(std::size_t, event events, void*)
 {
    if (ptl::has_any(events, event::edge_fall))
    {

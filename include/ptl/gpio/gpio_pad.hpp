@@ -14,6 +14,8 @@
 
 #include <hardware/structs/pads_bank0.h>
 
+#include <cstdint>
+
 namespace ptl
 {
 
@@ -23,7 +25,7 @@ namespace ptl
  * Slow edges reduce ringing, EMI and ground bounce. Fast edges are needed for high-frequency
  * signals. Both chips reset to @c slow.
  */
-enum GpioSlewRate : GpioRegister
+enum GpioSlewRate : std::uint32_t
 {
    slow = 0, ///< Slew rate limiting enabled
    fast = 1  ///< Slew rate limiting disabled
@@ -36,7 +38,7 @@ enum GpioSlewRate : GpioRegister
  * settings give faster edges into a capacitive load, at the cost of more current and noise.
  * Both chips reset to @c milliamps_4.
  */
-enum class GpioDriveStrength : GpioRegister
+enum class GpioDriveStrength : std::uint32_t
 {
    milliamps_2 = PADS_BANK0_GPIO0_DRIVE_VALUE_2MA,   ///< 2 mA
    milliamps_4 = PADS_BANK0_GPIO0_DRIVE_VALUE_4MA,   ///< 4 mA
@@ -50,7 +52,7 @@ enum class GpioDriveStrength : GpioRegister
  * The values are the pad register's PUE and PDE bits. They are independent, and enabling both
  * gives a bus keeper. Both chips reset to @c down.
  */
-enum class GpioPull : GpioRegister
+enum class GpioPull : std::uint32_t
 {
    none = 0,                         ///< No pull; an undriven pin floats
    down = PADS_BANK0_GPIO0_PDE_BITS, ///< Pull-down to ground
@@ -58,7 +60,7 @@ enum class GpioPull : GpioRegister
    bus_keep = PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS, ///< Weakly hold the last level
 };
 
-template <GpioIndex Index>
+template <std::size_t Index>
    requires valid_gpio_index<Index>
 /**
  * @brief Electrical settings of a single bank 0 GPIO pad.

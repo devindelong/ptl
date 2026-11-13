@@ -12,6 +12,8 @@
 
 #include <hardware/structs/io_bank0.h>
 
+#include <cstdint>
+
 namespace ptl
 {
 
@@ -22,7 +24,7 @@ namespace ptl
  * Each function is only available on certain pins; see the GPIO function table in the
  * RP2040 datasheet. Use the GpioFunction alias rather than naming this type directly.
  */
-enum class GpioFunction_rp2040 : GpioRegister
+enum class GpioFunction_rp2040 : std::uint32_t
 {
    xip = GPIO_FUNC_XIP,   ///< XIP (function 0)
    spi = GPIO_FUNC_SPI,   ///< SPI0 or SPI1, depending on the pin
@@ -51,7 +53,7 @@ using GpioFunction = GpioFunction_rp2040;
  * Each function is only available on certain pins; see the GPIO function table in the
  * RP2350 datasheet. Use the GpioFunction alias rather than naming this type directly.
  */
-enum class GpioFunction_rp2350 : GpioRegister
+enum class GpioFunction_rp2350 : std::uint32_t
 {
    hstx = GPIO_FUNC_HSTX,       ///< HSTX high-speed serial transmit (GPIOs 12 to 19)
    spi = GPIO_FUNC_SPI,         ///< SPI0 or SPI1, depending on the pin

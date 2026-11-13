@@ -18,11 +18,6 @@
 namespace ptl
 {
 
-/**
- * @brief The type of the RESETS block's 32-bit registers.
- */
-using ResetRegister = std::uint32_t;
-
 #if PICO_RP2040
 /**
  * @brief Hardware blocks that the RESETS block can hold in reset on RP2040.
@@ -30,7 +25,7 @@ using ResetRegister = std::uint32_t;
  * Each value is the block's bit position in the RESET, WDSEL and RESET_DONE registers. Use the
  * ResetBlock alias rather than naming this type directly.
  */
-enum class ResetBlock_rp2040 : ResetRegister
+enum class ResetBlock_rp2040 : std::uint32_t
 {
    adc = RESET_ADC,               ///< ADC
    busctrl = RESET_BUSCTRL,       ///< Bus fabric control
@@ -73,7 +68,7 @@ using ResetBlock = ResetBlock_rp2040;
  * Each value is the block's bit position in the RESET, WDSEL and RESET_DONE registers. Use the
  * ResetBlock alias rather than naming this type directly.
  */
-enum class ResetBlock_rp2350 : ResetRegister
+enum class ResetBlock_rp2350 : std::uint32_t
 {
    adc = RESET_ADC,               ///< ADC
    busctrl = RESET_BUSCTRL,       ///< Bus fabric control
@@ -123,7 +118,7 @@ static_assert(system::num_resets == RESET_COUNT);
  * @tparam Block The reset block.
  */
 template <ResetBlock Block>
-concept valid_reset_block = std::to_underlying(Block) < ResetRegister{RESET_COUNT};
+concept valid_reset_block = std::to_underlying(Block) < std::uint32_t{RESET_COUNT};
 
 /**
  * @brief Checks if every reset block in the list is one the target chip has.

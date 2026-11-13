@@ -33,7 +33,7 @@ namespace ptl
 /**
  * @brief Direction of a GPIO under SIO control.
  */
-enum class gpio_direction : bool
+enum class GpioDirection : bool
 {
    input = false, ///< Output driver off; the pin can be read
    output = true  ///< Output driver on; the pin drives the output level
@@ -42,7 +42,7 @@ enum class gpio_direction : bool
 /**
  * @brief Output level of a GPIO under SIO control.
  */
-enum class gpio_output : bool
+enum class GpioOutput : bool
 {
    low = 0, ///< Drive low
    high = 1 ///< Drive high
@@ -63,7 +63,7 @@ enum class gpio_output : bool
  *
  * @tparam Index The GPIO number.
  */
-template <GpioIndex Index>
+template <std::size_t Index>
    requires valid_gpio_index<Index>
 class Gpio
 {
@@ -158,7 +158,7 @@ public:
     * @brief Sets the pin's direction.
     * @param direction The new direction.
     */
-   static auto put_direction(gpio_direction direction) noexcept -> void
+   static auto put_direction(GpioDirection direction) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
       gpio_coprocessor_type::put_output_enable(
@@ -166,9 +166,9 @@ public:
 #else
       switch (direction)
       {
-      case gpio_direction::input:
+      case GpioDirection::input:
          return write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
-      case gpio_direction::output:
+      case GpioDirection::output:
          return write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
       }
 
@@ -221,16 +221,16 @@ public:
     *
     * @param level The new output level.
     */
-   static auto put_output(gpio_output level) noexcept -> void
+   static auto put_output(GpioOutput level) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
       gpio_coprocessor_type::put_output(to_coprocessor_(Index), std::to_underlying(level));
 #else
       switch (level)
       {
-      case gpio_output::low:
+      case GpioOutput::low:
          return write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
-      case gpio_output::high:
+      case GpioOutput::high:
          return write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
       }
 #endif
@@ -534,13 +534,13 @@ public:
     *
     * @param events The events to enable. Events that are already enabled stay enabled.
     */
-   static auto enable_irq(gpio_irq_event events) noexcept -> void { irq_type::enable(events); }
+   static auto enable_irq(GpioIrqEvent events) noexcept -> void { irq_type::enable(events); }
 
    /**
     * @brief Disables interrupt events for this pin on the calling core.
     * @param events The events to disable. Other events stay enabled.
     */
-   static auto disable_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto disable_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       irq_type::disable(events);
    }
@@ -549,7 +549,7 @@ public:
     * @brief Gets the interrupt events enabled for this pin on the calling core.
     * @return The enabled events.
     */
-   [[nodiscard]] static auto irq_enabled_events() noexcept -> gpio_irq_event
+   [[nodiscard]] static auto irq_enabled_events() noexcept -> GpioIrqEvent
    {
       return irq_type::enabled_events()[0];
    }
@@ -558,7 +558,7 @@ public:
     * @brief Gets the interrupt events pending for this pin on the calling core.
     * @return The pending events: raised and enabled, plus any forced events.
     */
-   [[nodiscard]] static auto pending_irq_events() noexcept -> gpio_irq_event
+   [[nodiscard]] static auto pending_irq_events() noexcept -> GpioIrqEvent
    {
       return irq_type::pending_events()[0];
    }
@@ -571,7 +571,7 @@ public:
     *
     * @param events The events to acknowledge.
     */
-   static auto acknowledge_irq(gpio_irq_event events = gpio_irq_event::edge_any) noexcept -> void
+   static auto acknowledge_irq(GpioIrqEvent events = GpioIrqEvent::edge_any) noexcept -> void
    {
       irq_type::acknowledge(events);
    }
@@ -585,13 +585,13 @@ public:
     *
     * @param events The events to force.
     */
-   static auto force_irq(gpio_irq_event events) noexcept -> void { irq_type::force(events); }
+   static auto force_irq(GpioIrqEvent events) noexcept -> void { irq_type::force(events); }
 
    /**
     * @brief Stops forcing interrupt events for this pin on the calling core.
     * @param events The events to stop forcing.
     */
-   static auto unforce_irq(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto unforce_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       irq_type::unforce(events);
    }
@@ -621,7 +621,7 @@ private:
       }
    }
 
-   [[nodiscard]] static constexpr auto to_coprocessor_(GpioIndex bit_index) noexcept
+   [[nodiscard]] static constexpr auto to_coprocessor_(std::size_t bit_index) noexcept
       -> std::uint32_t
    {
       return static_cast<std::uint32_t>(bit_index);

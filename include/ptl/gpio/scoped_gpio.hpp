@@ -44,7 +44,7 @@ namespace ptl
  *
  * @tparam Gpios The GPIO numbers to toggle. Must contain at least one valid GPIO.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
 class ScopedGpio
 {
    using gpio_group_type = GpioGroup<Gpios...>;

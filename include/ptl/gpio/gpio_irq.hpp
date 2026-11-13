@@ -36,7 +36,7 @@ namespace ptl
  * active, and keep the interrupt firing, for as long as the pin holds the level. A callback for
  * a level event must disable that event or remove the level before returning.
  */
-enum class gpio_irq_event : GpioRegister
+enum class GpioIrqEvent : std::uint32_t
 {
    none = 0,                                             ///< No events
    level_low = IO_BANK0_INTR0_GPIO0_LEVEL_LOW_BITS,      ///< Pin is low
@@ -47,41 +47,41 @@ enum class gpio_irq_event : GpioRegister
    all = level_low | level_high | edge_fall | edge_rise, ///< Every event
 };
 
-[[nodiscard]] constexpr auto operator|(gpio_irq_event lhs, gpio_irq_event rhs) noexcept
-   -> gpio_irq_event
+[[nodiscard]] constexpr auto operator|(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
+   -> GpioIrqEvent
 {
-   return static_cast<gpio_irq_event>(std::to_underlying(lhs) | std::to_underlying(rhs));
+   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) | std::to_underlying(rhs));
 }
 
-[[nodiscard]] constexpr auto operator&(gpio_irq_event lhs, gpio_irq_event rhs) noexcept
-   -> gpio_irq_event
+[[nodiscard]] constexpr auto operator&(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
+   -> GpioIrqEvent
 {
-   return static_cast<gpio_irq_event>(std::to_underlying(lhs) & std::to_underlying(rhs));
+   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) & std::to_underlying(rhs));
 }
 
-[[nodiscard]] constexpr auto operator^(gpio_irq_event lhs, gpio_irq_event rhs) noexcept
-   -> gpio_irq_event
+[[nodiscard]] constexpr auto operator^(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
+   -> GpioIrqEvent
 {
-   return static_cast<gpio_irq_event>(std::to_underlying(lhs) ^ std::to_underlying(rhs));
+   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) ^ std::to_underlying(rhs));
 }
 
 /// Complement within the four event bits.
-[[nodiscard]] constexpr auto operator~(gpio_irq_event value) noexcept -> gpio_irq_event
+[[nodiscard]] constexpr auto operator~(GpioIrqEvent value) noexcept -> GpioIrqEvent
 {
-   return value ^ gpio_irq_event::all;
+   return value ^ GpioIrqEvent::all;
 }
 
-constexpr auto operator|=(gpio_irq_event& lhs, gpio_irq_event rhs) noexcept -> gpio_irq_event&
+constexpr auto operator|=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
 {
    return lhs = lhs | rhs;
 }
 
-constexpr auto operator&=(gpio_irq_event& lhs, gpio_irq_event rhs) noexcept -> gpio_irq_event&
+constexpr auto operator&=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
 {
    return lhs = lhs & rhs;
 }
 
-constexpr auto operator^=(gpio_irq_event& lhs, gpio_irq_event rhs) noexcept -> gpio_irq_event&
+constexpr auto operator^=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
 {
    return lhs = lhs ^ rhs;
 }
@@ -92,9 +92,9 @@ constexpr auto operator^=(gpio_irq_event& lhs, gpio_irq_event rhs) noexcept -> g
  * @param mask The events to look for.
  * @return True if at least one event in @p mask is set in @p events.
  */
-[[nodiscard]] constexpr auto has_any(gpio_irq_event events, gpio_irq_event mask) noexcept -> bool
+[[nodiscard]] constexpr auto has_any(GpioIrqEvent events, GpioIrqEvent mask) noexcept -> bool
 {
-   return (events & mask) != gpio_irq_event::none;
+   return (events & mask) != GpioIrqEvent::none;
 }
 
 /**
@@ -107,7 +107,7 @@ constexpr auto operator^=(gpio_irq_event& lhs, gpio_irq_event rhs) noexcept -> g
  * @param events The events that occurred.
  * @param context The pointer given when the callback was set.
  */
-using gpio_irq_callback = void (*)(GpioIndex gpio, gpio_irq_event events, void* context);
+using gpio_irq_callback = void (*)(std::size_t gpio, GpioIrqEvent events, void* context);
 
 namespace detail
 {
@@ -130,31 +130,31 @@ protected:
    static constexpr auto gpios_per_register_shift = 3u;
    static constexpr auto gpios_per_register = 1u << gpios_per_register_shift;
 
-   static constexpr auto event_bits = std::uint32_t{std::to_underlying(gpio_irq_event::all)};
+   static constexpr auto event_bits = std::uint32_t{std::to_underlying(GpioIrqEvent::all)};
 
    // The register that holds a GPIO's events.
-   [[nodiscard]] static constexpr auto register_index_(GpioIndex gpio) noexcept -> std::size_t
+   [[nodiscard]] static constexpr auto register_index_(std::size_t gpio) noexcept -> std::size_t
    {
       return gpio >> gpios_per_register_shift;
    }
 
    // The bit position of a GPIO's first event within its register.
-   [[nodiscard]] static constexpr auto register_shift_(GpioIndex gpio) noexcept -> std::uint32_t
+   [[nodiscard]] static constexpr auto register_shift_(std::size_t gpio) noexcept -> std::uint32_t
    {
       return (gpio & (gpios_per_register - 1)) << events_per_gpio_shift;
    }
 
    // Copies the four event bits into all eight GPIO positions of a register.
-   [[nodiscard]] static constexpr auto replicate_(gpio_irq_event events) noexcept -> std::uint32_t
+   [[nodiscard]] static constexpr auto replicate_(GpioIrqEvent events) noexcept -> std::uint32_t
    {
       return std::to_underlying(events) * std::uint32_t{0x1111'1111};
    }
 
    // A GPIO's events, taken from its register.
-   [[nodiscard]] static constexpr auto extract_(GpioIndex gpio, std::uint32_t reg) noexcept
-      -> gpio_irq_event
+   [[nodiscard]] static constexpr auto extract_(std::size_t gpio, std::uint32_t reg) noexcept
+      -> GpioIrqEvent
    {
-      return static_cast<gpio_irq_event>(shr(reg, register_shift_(gpio)) & event_bits);
+      return static_cast<GpioIrqEvent>(shr(reg, register_shift_(gpio)) & event_bits);
    }
 
    // The calling core's enable, force and status registers.
@@ -205,7 +205,7 @@ protected:
  *
  * @tparam Gpios The GPIO numbers. Must contain at least one valid GPIO.
  */
-template <GpioIndex... Gpios>
+template <std::size_t... Gpios>
    requires(all_valid_gpio_indices<Gpios...> and sizeof...(Gpios) > 0)
 class GpioIrq : private detail::GpioIrqBase
 {
@@ -254,7 +254,7 @@ public:
     *
     * @param events The events to enable. Events that are already enabled stay enabled.
     */
-   static auto enable(gpio_irq_event events) noexcept -> void
+   static auto enable(GpioIrqEvent events) noexcept -> void
    {
       install_handler_();
       for_each_register_(
@@ -270,7 +270,7 @@ public:
     * @brief Disables interrupt events for every GPIO on the calling core.
     * @param events The events to disable. Other events stay enabled.
     */
-   static auto disable(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto disable(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       for_each_register_(
          [events](std::size_t index, std::uint32_t slots)
@@ -281,7 +281,7 @@ public:
     * @brief Gets the interrupt events enabled for every GPIO on the calling core.
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto enabled_events() noexcept -> std::array<gpio_irq_event, size()>
+   [[nodiscard]] static auto enabled_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
       return {extract_(Gpios, core_irq_ctrl_().inte[register_index_(Gpios)])...};
    }
@@ -297,7 +297,7 @@ public:
     *
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto pending_events() noexcept -> std::array<gpio_irq_event, size()>
+   [[nodiscard]] static auto pending_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
       return {extract_(Gpios, core_irq_ctrl_().ints[register_index_(Gpios)])...};
    }
@@ -309,7 +309,7 @@ public:
     *
     * @return One value per GPIO, in template-argument order.
     */
-   [[nodiscard]] static auto raw_events() noexcept -> std::array<gpio_irq_event, size()>
+   [[nodiscard]] static auto raw_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
       return {extract_(Gpios, io_bank0_hw->intr[register_index_(Gpios)])...};
    }
@@ -323,7 +323,7 @@ public:
     *
     * @param events The events to acknowledge.
     */
-   static auto acknowledge(gpio_irq_event events = gpio_irq_event::edge_any) noexcept -> void
+   static auto acknowledge(GpioIrqEvent events = GpioIrqEvent::edge_any) noexcept -> void
    {
       for_each_register_([events](std::size_t index, std::uint32_t slots)
                          { io_bank0_hw->intr[index] = replicate_(events) & slots; });
@@ -342,7 +342,7 @@ public:
     *
     * @param events The events to force.
     */
-   static auto force(gpio_irq_event events) noexcept -> void
+   static auto force(GpioIrqEvent events) noexcept -> void
    {
       install_handler_();
       for_each_register_(
@@ -354,7 +354,7 @@ public:
     * @brief Stops forcing interrupt events for every GPIO on the calling core.
     * @param events The events to stop forcing.
     */
-   static auto unforce(gpio_irq_event events = gpio_irq_event::all) noexcept -> void
+   static auto unforce(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
       for_each_register_(
          [events](std::size_t index, std::uint32_t slots)
