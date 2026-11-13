@@ -7,31 +7,31 @@
  * @author Devin DeLong
  */
 
-#include "ptl/i2c/devices/sht45.hpp"
+#include "ptl/devices/i2c/sht45.hpp"
 #include "ptl/bit.hpp"
 #include "ptl/crc.hpp"
 #include "ptl/endian.hpp"
 
-namespace ptl::i2c
+namespace ptl::devices::i2c
 {
 
 // Command codes from the datasheet.
 static constexpr auto cmd_read_serial = std::byte{0x89};
 static constexpr auto cmd_soft_reset = std::byte{0x94};
 
-auto sht45::measure() noexcept -> bool
+auto Sht45::measure() noexcept -> bool
 {
    auto expected_result = this->i2c_write(static_cast<std::byte>(mode_));
    return expected_result.has_value();
 }
 
-auto sht45::reset() noexcept -> bool
+auto Sht45::reset() noexcept -> bool
 {
    auto expected_result = this->i2c_write(cmd_soft_reset);
    return expected_result.has_value();
 }
 
-auto sht45::read() noexcept -> std::expected<Measurement, Error>
+auto Sht45::read() noexcept -> std::expected<Measurement, Error>
 {
    auto buffer = std::array<std::byte, message_size_bytes>{};
    auto expected_result = i2c_read(buffer);
@@ -44,21 +44,21 @@ auto sht45::read() noexcept -> std::expected<Measurement, Error>
    return parse(buffer);
 }
 
-constexpr auto sht45::calc_temp(std::uint16_t value) noexcept -> float
+constexpr auto Sht45::calc_temp(std::uint16_t value) noexcept -> float
 {
    // Magic equation from datasheet.
    return static_cast<float>(value) * 175.0f / (std::numeric_limits<std::uint16_t>::max() - 1) -
           45.0f;
 }
 
-constexpr auto sht45::calc_rh(std::uint16_t value) noexcept -> float
+constexpr auto Sht45::calc_rh(std::uint16_t value) noexcept -> float
 {
    // Magic equation from datasheet.
    return static_cast<float>(value) * 125.0f / (std::numeric_limits<std::uint16_t>::max() - 1) -
           6.0f;
 }
 
-constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
+constexpr auto Sht45::parse(std::span<const std::byte> buffer) noexcept
    -> std::expected<Measurement, Error>
 {
    // Temperature data in bytes.
@@ -80,17 +80,17 @@ constexpr auto sht45::parse(std::span<const std::byte> buffer) noexcept
    }
 }
 
-auto sht45::i2c_write(std::byte command) noexcept -> Controller::Expected<void>
+auto Sht45::i2c_write(std::byte command) noexcept -> ptl::i2c::Controller::Expected<void>
 {
    using namespace std::chrono_literals;
    return i2c_controller_.write_blocking_for(address, {std::addressof(command), 1}, 10ms);
 }
 
-auto sht45::i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-   -> Controller::Expected<void>
+auto Sht45::i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
+   -> ptl::i2c::Controller::Expected<void>
 {
    using namespace std::chrono_literals;
    return i2c_controller_.read_blocking_for(address, buffer, 10ms);
 }
 
-} // namespace ptl::i2c
+} // namespace ptl::devices::i2c

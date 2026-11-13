@@ -7,6 +7,8 @@
  * @author Devin DeLong
  */
 
+#include "ptl/gpio/gpio.hpp"
+
 #include <pico/stdlib.h>
 
 #include <cstdio>
@@ -20,24 +22,27 @@ int main()
    stdio_init_all();
 
 #ifdef PICO_DEFAULT_LED_PIN
-   gpio_init(PICO_DEFAULT_LED_PIN);
-   gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
+   using led = ptl::Gpio<PICO_DEFAULT_LED_PIN>;
+
+   led::init();
+   led::set_direction_output();
 
    while (true)
    {
-      gpio_put(PICO_DEFAULT_LED_PIN, 1);
+      led::output_high();
+      sleep_ms(TIME_ON);
+
+      led::output_low();
       sleep_ms(TIME_OFF_SHORT);
 
-      gpio_put(PICO_DEFAULT_LED_PIN, 0);
-      sleep_ms(TIME_OFF_SHORT);
+      led::output_high();
+      sleep_ms(TIME_ON);
 
-      gpio_put(PICO_DEFAULT_LED_PIN, 1);
-      sleep_ms(TIME_OFF_SHORT);
-
-      gpio_put(PICO_DEFAULT_LED_PIN, 0);
+      led::output_low();
+      sleep_ms(TIME_OFF_LONG);
    }
 #else
-   printf("Cannot run blink program. \n");
-   printf("PICO_DEFAULT_LED_PIN is not defined! \n");
+   std::printf("Cannot run blink program. \n");
+   std::printf("PICO_DEFAULT_LED_PIN is not defined! \n");
 #endif // PICO_DEFAULT_LED_PIN
 }

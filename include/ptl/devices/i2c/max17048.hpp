@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <span>
 
-namespace ptl::i2c
+namespace ptl::devices::i2c
 {
 /**
  * @brief A class for interfacing with a MAX17048 battery monitor IC over i2c.
@@ -145,14 +145,14 @@ class Max17048
     * @brief A type that holds a value on success or an i2c transaction error on failure.
     */
    template <typename T>
-   using Expected = Controller::Expected<T>;
+   using Expected = ptl::i2c::Controller::Expected<T>;
 
    /**
     * @brief Constructs with an i2c device Controller object.
     *
     * @param i2c The I2C device to communicate over.
     */
-   explicit Max17048(Controller i2c) : i2c_controller_{std::move(i2c)} {}
+   explicit Max17048(ptl::i2c::Controller i2c) : i2c_controller_{std::move(i2c)} {}
 
    /**
     * @brief Reads the IC production version (typically 0x0011 or 0x0012).
@@ -334,7 +334,7 @@ class Max17048
       -> Expected<void>;
 
    // The i2c Controller.
-   Controller i2c_controller_;
+   ptl::i2c::Controller i2c_controller_;
 };
 
-} // namespace ptl::i2c
+} // namespace ptl::devices::i2c

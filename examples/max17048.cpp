@@ -16,7 +16,7 @@
 #include "ptl/gpio.hpp"
 #include "ptl/gpio/gpio_function.hpp"
 #include "ptl/i2c/controller.hpp"
-#include "ptl/i2c/devices/max17048.hpp"
+#include "ptl/devices/i2c/max17048.hpp"
 
 constexpr auto TIME_DELAY_MS = 1000;
 
@@ -38,7 +38,7 @@ int main()
    init_pins();
 
    i2c_bus.init(ptl::i2c::BaudRate::fast);
-   auto battery_monitor = ptl::i2c::Max17048{i2c_bus};
+   auto battery_monitor = ptl::devices::i2c::Max17048{i2c_bus};
 
    while (true)
    {

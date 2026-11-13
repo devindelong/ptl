@@ -107,7 +107,7 @@ constexpr auto operator^=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioI
  * @param events The events that occurred.
  * @param context The pointer given when the callback was set.
  */
-using gpio_irq_callback = void (*)(std::size_t gpio, GpioIrqEvent events, void* context);
+using GpioIrqCallback = void (*)(std::size_t gpio, GpioIrqEvent events, void* context);
 
 namespace detail
 {
@@ -167,7 +167,7 @@ protected:
    // nested type with initializers cannot be used there before the class is complete.
    struct entry
    {
-      gpio_irq_callback callback;
+      GpioIrqCallback callback;
       void* context;
    };
 
@@ -229,7 +229,7 @@ public:
     * @param callback The function to call. A null callback is the same as clear_callback().
     * @param context Passed to the callback unchanged.
     */
-   static auto set_callback(gpio_irq_callback callback, void* context = nullptr) noexcept -> void
+   static auto set_callback(GpioIrqCallback callback, void* context = nullptr) noexcept -> void
    {
       ((callbacks_[Gpios] = {callback, context}), ...);
       // Make the entries visible before any interrupt that is enabled after this returns.

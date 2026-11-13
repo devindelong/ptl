@@ -419,7 +419,7 @@ public:
     * @param context Passed to the callback unchanged.
     * @see GpioIrq
     */
-   static auto set_irq_callback(gpio_irq_callback callback, void* context = nullptr) noexcept
+   static auto set_irq_callback(GpioIrqCallback callback, void* context = nullptr) noexcept
       -> void
    {
       irq_type::set_callback(callback, context);

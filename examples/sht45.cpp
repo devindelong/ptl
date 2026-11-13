@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "ptl/i2c/devices/sht45.hpp"
+#include "ptl/devices/i2c/sht45.hpp"
 #include "ptl/gpio.hpp"
 #include "ptl/i2c/controller.hpp"
 
@@ -46,7 +46,7 @@ int main()
    init_pins();
 
    temp_i2c.init(ptl::i2c::BaudRate::fast);
-   ptl::i2c::sht45 sht45{temp_i2c};
+   ptl::devices::i2c::Sht45 sht45{temp_i2c};
 
    while (true)
    {

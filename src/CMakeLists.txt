@@ -19,6 +19,7 @@ add_library(${PTL_LIBRARY} STATIC ${PTL_SOURCES})
    pico_stdlib  # pico-sdk
    hardware_i2c # pico-sdk
    hardware_spi # pico-sdk
+   hardware_pio # pico-sdk
  )
 
 # Set the include directory

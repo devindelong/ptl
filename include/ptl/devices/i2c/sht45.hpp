@@ -16,13 +16,13 @@
 #include <expected>
 #include <span>
 
-namespace ptl::i2c
+namespace ptl::devices::i2c
 {
 
 /**
  * @brief Represents an SHT45 temperature and humidity sensor from Sensirion.
  */
-class sht45
+class Sht45
 {
    // Receive buffer size, 6 bytes.
    static constexpr auto message_size_bytes = 6;
@@ -73,7 +73,7 @@ class sht45
     * @param i2c The I2C device to communicate over.
     * @note The default Measurement mode is mode::HIGH_PRECISION_NOHEAT.
     */
-   explicit sht45(Controller i2c)
+   explicit Sht45(ptl::i2c::Controller i2c)
        : i2c_controller_{std::move(i2c)}, mode_{MeasurementMode::high_precision_noheat}
    {
    }
@@ -83,7 +83,7 @@ class sht45
     * @param i2c The I2C device to communicate over.
     * @param mode The sensor's Measurement mode.
     */
-   explicit sht45(Controller i2c, MeasurementMode mode)
+   explicit Sht45(ptl::i2c::Controller i2c, MeasurementMode mode)
        : i2c_controller_{std::move(i2c)}, mode_{mode}
    {
    }
@@ -158,7 +158,7 @@ class sht45
     *
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
-   auto i2c_write(std::byte command) noexcept -> Controller::Expected<void>;
+   auto i2c_write(std::byte command) noexcept -> ptl::i2c::Controller::Expected<void>;
 
    /**
     * @brief Sends a command byte to the sensor.
@@ -169,14 +169,14 @@ class sht45
     * @note This is a lightweight wrapper around the pico-sdk function calls.
     */
    auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-      -> Controller::Expected<void>;
+      -> ptl::i2c::Controller::Expected<void>;
 
  private:
    // Reference to the i2c instance.
-   Controller i2c_controller_;
+   ptl::i2c::Controller i2c_controller_;
 
    // Measurment mode.
    MeasurementMode mode_;
 };
 
-} // namespace ptl::i2c
+} // namespace ptl::devices::i2c
