@@ -9,7 +9,7 @@
 
 #include "ptl/devices/i2c/sht45.hpp"
 #include "ptl/gpio.hpp"
-#include "ptl/i2c/controller.hpp"
+#include "ptl/i2c/i2c_controller.hpp"
 
 #include <pico/stdlib.h>
 
@@ -22,7 +22,8 @@ using i2c0_pins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_
 using led_group_0 = ptl::GpioGroup<6, 8>;
 using led_group_1 = ptl::GpioGroup<7, 9>;
 
-auto temp_i2c = ptl::i2c::controller_0;
+using I2c = ptl::I2cController<PICO_DEFAULT_I2C>;
+using Sht45 = ptl::devices::i2c::Sht45<I2c>;
 
 void init_pins()
 {
@@ -45,8 +46,16 @@ int main()
    stdio_init_all();
    init_pins();
 
-   temp_i2c.init(ptl::i2c::BaudRate::fast);
-   ptl::devices::i2c::Sht45 sht45{temp_i2c};
+   if (not I2c::init(ptl::I2cMode::fast))
+   {
+      while (true)
+      {
+         printf("I2C init failed \n");
+         sleep_ms(TIME_DELAY_MS);
+      }
+   }
+
+   auto sht45 = Sht45{};
 
    while (true)
    {

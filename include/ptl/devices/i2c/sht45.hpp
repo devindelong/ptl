@@ -9,11 +9,16 @@
 
 #pragma once
 
-#include "ptl/i2c/controller.hpp"
+#include "ptl/bit.hpp"
+#include "ptl/crc.hpp"
+#include "ptl/endian.hpp"
 
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <span>
 
 namespace ptl::devices::i2c
@@ -21,11 +26,21 @@ namespace ptl::devices::i2c
 
 /**
  * @brief Represents an SHT45 temperature and humidity sensor from Sensirion.
+ *
+ * @tparam I2c The I2C controller the sensor is connected to, such as ptl::I2cController<0>. It
+ * must already be initialized.
  */
+template <typename I2c>
 class Sht45
 {
    // Receive buffer size, 6 bytes.
-   static constexpr auto message_size_bytes = 6;
+   static constexpr auto message_size_bytes = std::size_t{6};
+
+   // The longest to wait for one I2C transfer.
+   static constexpr auto transfer_timeout = std::chrono::milliseconds{10};
+
+   // Command codes from the datasheet.
+   static constexpr auto cmd_soft_reset = std::byte{0x94};
 
  public:
    // The i2c address of the device.
@@ -69,24 +84,16 @@ class Sht45
    };
 
    /**
-    * @brief Constructor,
-    * @param i2c The I2C device to communicate over.
-    * @note The default Measurement mode is mode::HIGH_PRECISION_NOHEAT.
+    * @brief Constructor.
+    * @note The default Measurement mode is MeasurementMode::high_precision_noheat.
     */
-   explicit Sht45(ptl::i2c::Controller i2c)
-       : i2c_controller_{std::move(i2c)}, mode_{MeasurementMode::high_precision_noheat}
-   {
-   }
+   constexpr Sht45() noexcept = default;
 
    /**
-    * @brief Constructor,
-    * @param i2c The I2C device to communicate over.
+    * @brief Constructor.
     * @param mode The sensor's Measurement mode.
     */
-   explicit Sht45(ptl::i2c::Controller i2c, MeasurementMode mode)
-       : i2c_controller_{std::move(i2c)}, mode_{mode}
-   {
-   }
+   explicit constexpr Sht45(MeasurementMode mode) noexcept : mode_{mode} {}
 
    /**
     * @brief Sets the Measurement mode for the SHT45 sensor.
@@ -107,14 +114,14 @@ class Sht45
     * @return True if the command succeeded, false otherwise.
     * @note This performs an i2c write operation.
     */
-   auto measure() noexcept -> bool;
+   auto measure() noexcept -> bool { return i2c_write(static_cast<std::byte>(mode_)); }
 
    /**
     * @brief Tells the sensor to perform a soft reset.
     * @return True if the command succeeded, false otherwise.
     * @note This performs an i2c write operation.
     */
-   auto reset() noexcept -> bool;
+   auto reset() noexcept -> bool { return i2c_write(cmd_soft_reset); }
 
    /**
     * @brief Sets the Measurement mode for the SHT45 sensor.
@@ -125,20 +132,38 @@ class Sht45
     *
     * @note This performs an i2c read operation.
     */
-   [[nodiscard]] auto read() noexcept -> std::expected<Measurement, Error>;
+   [[nodiscard]] auto read() noexcept -> std::expected<Measurement, Error>
+   {
+      auto buffer = std::array<std::byte, message_size_bytes>{};
+      if (not i2c_read(buffer))
+      {
+         return std::unexpected{Error::i2c_message_failed};
+      }
+      return parse(buffer);
+   }
 
  private:
    /**
     * @brief Calculates the temperature from the integral value sent from the sensor.
     * @return The temperature in degrees [C].
     */
-   [[nodiscard]] static constexpr auto calc_temp(std::uint16_t value) noexcept -> float;
+   [[nodiscard]] static constexpr auto calc_temp(std::uint16_t value) noexcept -> float
+   {
+      // Magic equation from datasheet.
+      return static_cast<float>(value) * 175.0f / (std::numeric_limits<std::uint16_t>::max() - 1) -
+             45.0f;
+   }
 
    /**
     * @brief Calculates the relative humidity from the integral value sent from the sensor.
     * @return The relative humidity as a percentage.
     */
-   [[nodiscard]] static constexpr auto calc_rh(std::uint16_t value) noexcept -> float;
+   [[nodiscard]] static constexpr auto calc_rh(std::uint16_t value) noexcept -> float
+   {
+      // Magic equation from datasheet.
+      return static_cast<float>(value) * 125.0f / (std::numeric_limits<std::uint16_t>::max() - 1) -
+             6.0f;
+   }
 
    /**
     * @brief Parses the byte buffer sent from the sensor.
@@ -148,35 +173,46 @@ class Sht45
     * the second is the relative humidtiy.
     */
    [[nodiscard]] static constexpr auto parse(std::span<const std::byte> buffer) noexcept
-      -> std::expected<Measurement, Error>;
+      -> std::expected<Measurement, Error>
+   {
+      // Temperature data in bytes.
+      auto temp_data = buffer.subspan<0, 2>();
+      auto temp_crc = buffer[2];
+      // Relative humidity in bytes.
+      auto rh_data = buffer.subspan<3, 2>();
+      auto rh_crc = buffer[5];
+
+      if (not(crc8_validate(temp_data, temp_crc) && crc8_validate(rh_data, rh_crc)))
+      {
+         return std::unexpected{Error::crc_check_failed};
+      }
+
+      return Measurement{
+         .temperature = calc_temp(big_to_native(from_bytes<std::uint16_t>(temp_data))),
+         .relative_humidity = calc_rh(big_to_native(from_bytes<std::uint16_t>(rh_data)))};
+   }
 
    /**
     * @brief Sends a command byte to the sensor.
-    *
-    * @return An expected type that is either an integer representing the number of bytes
-    * successfully written or an I2C communication error code.
-    *
-    * @note This is a lightweight wrapper around the pico-sdk function calls.
+    * @return Whether the sensor acknowledged it.
     */
-   auto i2c_write(std::byte command) noexcept -> ptl::i2c::Controller::Expected<void>;
+   auto i2c_write(std::byte command) noexcept -> bool
+   {
+      return I2c::write_for(address, std::array{command}, transfer_timeout).has_value();
+   }
 
    /**
-    * @brief Sends a command byte to the sensor.
-    *
-    * @return An expected type that is either an integer representing the number of bytes
-    * successfully written or an I2C communication error code.
-    *
-    * @note This is a lightweight wrapper around the pico-sdk function calls.
+    * @brief Reads a measurement from the sensor.
+    * @return Whether the whole measurement was read.
     */
-   auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept
-      -> ptl::i2c::Controller::Expected<void>;
+   auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept -> bool
+   {
+      return I2c::read_for(address, buffer, transfer_timeout).has_value();
+   }
 
  private:
-   // Reference to the i2c instance.
-   ptl::i2c::Controller i2c_controller_;
-
-   // Measurment mode.
-   MeasurementMode mode_;
+   // Measurement mode.
+   MeasurementMode mode_{MeasurementMode::high_precision_noheat};
 };
 
 } // namespace ptl::devices::i2c

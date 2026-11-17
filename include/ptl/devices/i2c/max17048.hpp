@@ -9,25 +9,108 @@
 
 #pragma once
 
-#include "ptl/i2c/controller.hpp"
+#include "ptl/bit.hpp"
+#include "ptl/endian.hpp"
+#include "ptl/i2c/basic_i2c.hpp"
+#include "ptl/i2c/i2c_error.hpp"
 
-#include <pico/error.h>
-
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace ptl::devices::i2c
 {
 /**
  * @brief A class for interfacing with a MAX17048 battery monitor IC over i2c.
+ *
+ * @tparam I2c The I2C controller the IC is connected to, such as ptl::I2cController<0>. It must
+ * already be initialized.
  */
+template <typename I2c>
 class Max17048
 {
    /**
     * @brief Alias for the register type.
     */
    using RegisterValue = std::uint16_t;
+
+   // The longest to wait for one I2C transfer.
+   static constexpr auto transfer_timeout = std::chrono::milliseconds{10};
+
+   // ---------------------------------------------------------------------------------------------|
+   // Table 2. Register Summary                                                                    |
+   // ---------------------------------------------------------------------------------------------|
+   // | Addr    | Name      | LSB           | R/W | Default | Description                          |
+   // |---------|-----------|---------------|-----|---------|--------------------------------------|
+   // | 0x02    | VCELL     | 78.125uV/cell | R   | —       | ADC measurement of VCELL             |
+   // | 0x04    | SOC       | 1%/256        | R   | —       | Battery state of charge              |
+   // | 0x06    | MODE      | —             | W   | 0x0000  | Quick-start, hibernate, sleep mode   |
+   // | 0x08    | VERSION   | —             | R   | 0x001_  | IC production version                |
+   // | 0x0A    | HIBRT     | —             | R/W | 0x8030  | Hibernate mode entry/exit thresholds |
+   // | 0x0C    | CONFIG    | —             | R/W | 0x971C  | Sleep, alert indicators, compensation|
+   // | 0x14    | VALRT     | —             | R/W | 0x00FF  | VCELL alert range thresholds         |
+   // | 0x16    | CRATE     | 0.208%/hr     | R   | —       | Approx. charge/discharge rate        |
+   // | 0x18    | VRESET/ID | —             | R/W | 0x96__  | VCELL reset threshold; chip ID       |
+   // | 0x1A    | STATUS    | —             | R/W | 0x01__  | Alert status: VH, VL, VR, HD, SC, RI |
+   // | 0x40–7F | TABLE     | —             | W   | —       | Battery model parameters             |
+   // | 0xFE    | CMD       | —             | R/W | 0xFFFF  | Sends POR command                    |
+   // ---------------------------------------------------------------------------------------------|
+
+   // VCELL - ADC measurement of vell voltage.
+   static constexpr auto vcell_register = std::byte{0x02};
+   // SOC - Battery state of charge.
+   static constexpr auto soc_register = std::byte{0x04};
+   // MODE - Initiates quick-start, reports hibernate mode, and enables sleep mode.
+   static constexpr auto mode_register = std::byte{0x06};
+   // VERSION - IC production version.
+   static constexpr auto version_register = std::byte{0x08};
+   // HIBRT - Controls thresholds for entering and exiting hibernate mode.
+   static constexpr auto hibernate_register = std::byte{0x0A};
+   // CONFIG - Compensation to optimize performance, sleep mode, alert indicators, and configuration.
+   static constexpr auto config_register = std::byte{0x0C};
+   // VALRT - Configures the VCELL range outside of which alerts are generated.
+   static constexpr auto voltage_alert_register = std::byte{0x14};
+   // CRATE - Approximate charge or discharge rate of the battery.
+   static constexpr auto charge_rate_register = std::byte{0x16};
+   // VRESER/ID - Configures VCELL threshold below which the IC resets itself, ID is a one-time
+   // factory-programmable identifier.
+   static constexpr auto vreset_id_register = std::byte{0x18};
+   // STATUS - Indicates overvoltage, undervoltage, SOC change, SOC low, and reset alerts.
+   static constexpr auto status_register = std::byte{0x1A};
+   // CMD - Sends POR command.
+   static constexpr auto command_register = std::byte{0xFE};
+
+   // --------------------------------------------------------------------------
+   // MODE - Register bits
+   // --------------------------------------------------------------------------
+
+   // W - Enables sleep mode (the SLEEP bit in the CONFIG register engages sleep).
+   static constexpr auto mode_enable_sleep = std::uint16_t{0x2000};
+   // R - Indicates when the IC is in hibernate mode.
+   static constexpr auto mode_hibernate_status = std::uint16_t{0x1000};
+   // W - This also clears the EnSleep bit.
+   static constexpr auto mode_quick_start = std::uint16_t{0x4000};
+
+   // --------------------------------------------------------------------------
+   // POR - Register bits
+   // --------------------------------------------------------------------------
+
+   // R/W - Causes the device to completely reset as if power were removed.
+   static constexpr auto command_por = std::uint16_t{0x5400};
+
+   // --------------------------------------------------------------------------
+   // HIBRT - Register bits
+   // --------------------------------------------------------------------------
+
+   // Always use hibernate mode.
+   static constexpr auto hibernate_enable = std::uint16_t{0xFFFF};
+   // Disable hibernate mode.
+   static constexpr auto hibernate_disable = std::uint16_t{0x0000};
 
  public:
    /**
@@ -145,14 +228,7 @@ class Max17048
     * @brief A type that holds a value on success or an i2c transaction error on failure.
     */
    template <typename T>
-   using Expected = ptl::i2c::Controller::Expected<T>;
-
-   /**
-    * @brief Constructs with an i2c device Controller object.
-    *
-    * @param i2c The I2C device to communicate over.
-    */
-   explicit Max17048(ptl::i2c::Controller i2c) : i2c_controller_{std::move(i2c)} {}
+   using Expected = I2cExpected<T>;
 
    /**
     * @brief Reads the IC production version (typically 0x0011 or 0x0012).
@@ -298,24 +374,6 @@ class Max17048
 
  private:
    /**
-    * @brief Writes an array of bytes to the device.
-    *
-    * @param data An array of data to write to the device.
-    * @param nostop If true, signals that no stop bit should be sent and the next transaction should
-    * begin with a restart. If false, signals that a stop bit should be sent followed by a start.
-    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
-    */
-   auto i2c_write_(std::span<const std::byte> data, bool nostop = false) noexcept -> Expected<void>;
-
-   /**
-    * @brief Reads a register value from the device.
-    *
-    * This should directly follow a call to i2c_write().
-    * @return The register value on success, otherwise an error indicating why the read failed.
-    */
-   [[nodiscard]] auto i2c_read_() noexcept -> Expected<byte_array<2>>;
-
-   /**
     * @brief Reads a register value.
     *
     * @param reg The register to read from.
@@ -332,9 +390,225 @@ class Max17048
     */
    [[nodiscard]] auto write_register_(std::byte reg, RegisterValue value) noexcept
       -> Expected<void>;
-
-   // The i2c Controller.
-   ptl::i2c::Controller i2c_controller_;
 };
+
+// --------------------------------------------------------------------------
+// Max17048::AlertFlags
+// --------------------------------------------------------------------------
+
+template <typename I2c>
+auto Max17048<I2c>::AlertFlags::from_int(RegisterValue raw) noexcept -> AlertFlags
+{
+   return {
+      .reset_indicator = static_cast<bool>(bits_at(raw, 8)),
+      .voltage_high = static_cast<bool>(bits_at(raw, 9)),
+      .voltage_low = static_cast<bool>(bits_at(raw, 10)),
+      .voltage_reset = static_cast<bool>(bits_at(raw, 11)),
+      .soc_low = static_cast<bool>(bits_at(raw, 12)),
+      .soc_change = static_cast<bool>(bits_at(raw, 13))};
+}
+
+// --------------------------------------------------------------------------
+// Max17048::VoltageResetID
+// --------------------------------------------------------------------------
+
+template <typename I2c>
+auto Max17048<I2c>::VoltageResetID::clamp_voltage(std::uint16_t input_voltage_mv) noexcept
+   -> std::uint16_t
+{
+   return std::clamp(input_voltage_mv, min_voltage_mv, max_voltage_mv);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::VoltageResetID::from_int(RegisterValue raw) noexcept -> VoltageResetID
+{
+   auto bytes = to_bytes(raw);
+   // Unique identifier of the IC is the lowest byte.
+   auto real_id = static_cast<std::uint8_t>(bytes[0]);
+   // Convert upper 7 bits of the upper byte to a real voltage value.
+   auto vreset = std::to_underlying(bytes[1]);
+   auto real_voltage = static_cast<std::uint16_t>(mv_units * shr(vreset, 1));
+   // Get the analog comparator disabled value from the lowest bit of the upper byte.
+   auto analog_comp = static_cast<bool>(bits_at(vreset, 0));
+
+   // Return the VoltageResetID struct.
+   return {.voltage_level = real_voltage, .id = real_id, .disable_analog_comparator = analog_comp};
+}
+
+template <typename I2c>
+auto Max17048<I2c>::VoltageResetID::to_int(VoltageResetID const& vreset) noexcept -> RegisterValue
+{
+   // Convert the voltage level back to it's raw integral form for the IC.
+   auto raw_voltage = clamp_voltage(vreset.voltage_level) / mv_units;
+   // Convert to a byte and set the upper 7 bits to the raw integral voltage value. The lowest
+   // bit is the analog comparator disable bit. Also set that bit if the bool value for that is
+   // true.
+   auto voltage_byte =
+      static_cast<std::byte>(set_bits_if(shl(raw_voltage, 1), vreset.disable_analog_comparator, 0));
+   // The lowest byte is a unique identifer for the IC.
+   auto id_byte = static_cast<std::byte>(vreset.id);
+   // Create the RegisterValue (std::uint16_t) from the byte array.
+   return from_bytes<RegisterValue>(byte_array<2>{id_byte, voltage_byte});
+}
+
+// --------------------------------------------------------------------------
+// Max17048
+// --------------------------------------------------------------------------
+
+template <typename I2c>
+auto Max17048<I2c>::read_version() noexcept -> Expected<RegisterValue>
+{
+   return read_register_(version_register);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_voltage() noexcept -> Expected<std::uint32_t>
+{
+   // Cell voltage in millivolts (e.g. 3700 = 3.700 V).
+   // Resolution: 1.25 mV (= 16 × 78.125 µV per datasheet LSB).
+   // 1 LSB = 78.125µV, full 16-bit value
+   // voltage_mV = raw * 78125 / 1000000
+   //            = raw * 5 / 64
+   return read_register_(vcell_register)
+      .transform([](RegisterValue raw) { return (static_cast<std::uint32_t>(raw) * 5u) / 64u; });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_charge() noexcept -> Expected<ChargeState>
+{
+   // State of charge as a raw 16-bit value.
+   //   Bits [15:8] — integer percent (0–100)
+   //   Bits  [7:0] — fractional 1/256 percent
+   return read_register_(soc_register)
+      .transform(
+         [](RegisterValue raw) -> ChargeState
+         {
+            auto bytes = to_bytes(raw);
+            return {to_underlying(bytes[1]), to_underlying(bytes[0])};
+         });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_precise_charge() noexcept -> Expected<float>
+{
+   return read_charge().transform(
+      [](auto const& charge)
+      {
+         return static_cast<float>(charge.integer_percent) +
+                static_cast<float>(charge.fractional_percent) / 256.0f;
+      });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_alerts() noexcept -> Expected<AlertFlags>
+{
+   return read_register_(status_register).transform(&AlertFlags::from_int);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::clear_alerts() noexcept -> Expected<void>
+{
+   // Not going to work properly.
+   return write_register_(status_register, 0x0000);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::quick_start() noexcept -> Expected<void>
+{
+   return write_register_(mode_register, mode_quick_start);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::reset() noexcept -> Expected<void>
+{
+   return write_register_(command_register, command_por);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>
+{
+   auto bytes = byte_array<2>{
+      static_cast<std::byte>(voltage_alerts.max / 20u),
+      static_cast<std::byte>(voltage_alerts.min / 20u)};
+   return write_register_(voltage_alert_register, std::bit_cast<RegisterValue>(bytes));
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_voltage_alerts() noexcept -> Expected<VoltageAlerts>
+{
+   return read_register_(voltage_alert_register)
+      .transform(
+         [](auto raw) -> VoltageAlerts
+         {
+            auto bytes = to_bytes(raw);
+            auto min = static_cast<std::uint16_t>(std::to_underlying(bytes[1]) * 20u);
+            auto max = static_cast<std::uint16_t>(std::to_underlying(bytes[0]) * 20u);
+            return {.min = min, .max = max};
+         });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_charge_rate() noexcept -> Expected<float>
+{
+   return read_register_(charge_rate_register)
+      .transform([](auto raw) -> float { return static_cast<float>(raw) * 0.208f; });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_id() noexcept -> Expected<std::uint8_t>
+{
+   return read_register_(vreset_id_register)
+      .transform(
+         [](auto raw) -> std::uint8_t
+         {
+            auto bytes = to_bytes(raw);
+            return static_cast<std::uint8_t>(bytes[0]);
+         });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_vreset_id() noexcept -> Expected<VoltageResetID>
+{
+   return read_register_(vreset_id_register).transform(&Max17048::VoltageResetID::from_int);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_vreset_id(VoltageResetID const& vreset) noexcept -> Expected<void>
+{
+   return write_register_(vreset_id_register, Max17048::VoltageResetID::to_int(vreset));
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_vreset_threshold(std::uint16_t voltage_mv) noexcept -> Expected<void>
+{
+   return read_vreset_id().and_then(
+      [&](VoltageResetID&& vreset) -> Expected<void>
+      {
+         vreset.voltage_level = voltage_mv;
+         return write_vreset_id(vreset);
+      });
+}
+
+// --------------------------------------------------------------------------
+// Max17048 (private)
+// --------------------------------------------------------------------------
+
+template <typename I2c>
+auto Max17048<I2c>::read_register_(std::byte reg) noexcept -> Expected<RegisterValue>
+{
+   // Select the register and keep the bus, then read it back after a repeated START.
+   return I2c::write_for(address, std::array{reg}, transfer_timeout, I2cBegin::start, I2cEnd::hold)
+      .and_then(
+         [] { return I2c::template read_for<2>(address, transfer_timeout, I2cBegin::restart); })
+      .transform([](auto raw) { return big_to_native(from_bytes<RegisterValue>(raw)); });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_register_(std::byte reg, RegisterValue value) noexcept -> Expected<void>
+{
+   auto tx_buffer = byte_array<3>{reg};
+   to_bytes(native_to_big(value), std::span{tx_buffer}.last<2>());
+   return I2c::write_for(address, tx_buffer, transfer_timeout);
+}
 
 } // namespace ptl::devices::i2c

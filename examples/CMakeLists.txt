@@ -22,7 +22,6 @@ foreach(SOURCE ${PICO_EXAMPLE_SOURCES})
   # pull in common dependencies
   target_link_libraries(${SOURCE_NAME}
     pico_stdlib
-    hardware_i2c
     hardware_pio
     pico_cyw43_arch_none
     ${PTL_LIBRARY})

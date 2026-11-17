@@ -9,20 +9,17 @@
 #pragma once
 
 #include "ptl/bit.hpp"
-#include "ptl/chrono.hpp"
 #include "ptl/i2c/i2c_error.hpp"
+#include "ptl/i2c/i2c_timing.hpp"
 #include "ptl/register/atomic.hpp"
-#include "ptl/system.hpp"
 
-#include <chrono>
 #include <hardware/structs/i2c.h>
 
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <pico/platform/common.h>
-#include <ranges>
 
 namespace ptl
 {
@@ -37,13 +34,6 @@ enum class I2cEnd : bool
 {
    stop,
    hold
-};
-
-enum class I2cMode : std::uint32_t
-{
-   standard = 100'000,
-   fast = 400'000,
-   fast_plus = 1'000'000,
 };
 
 /**
@@ -218,6 +208,84 @@ public:
    static auto abort() noexcept -> void
    {
       atomic_register_set(hw().enable, I2C_IC_ENABLE_ABORT_BITS);
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Baud rate
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets the SCL frequency as close as possible to the requested rate.
+    *
+    * The cycles the hardware adds to each SCL period are allowed for, so the actual rate differs
+    * from the requested one only by rounding to a whole number of clock cycles.
+    *
+    * The block must be disabled; writes while enabled are ignored by the hardware.
+    *
+    * @param baudrate The requested rate in Hz, up to I2cMode::fast_plus.
+    * @param clock_hz The frequency of the clock that drives the I2C block, in Hz.
+    * @return The actual baud rate, or I2cErrorCode::invalid_baudrate if the rate cannot be
+    * produced from that clock.
+    */
+   static auto set_baudrate(std::uint32_t baudrate, std::uint32_t clock_hz) noexcept
+      -> I2cExpected<std::uint32_t>
+   {
+      if (baudrate == 0 or baudrate > i2c_timing::fast_plus.baudrate)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+
+      // Every time below is a count of cycles of the clock that drives the I2C block.
+
+      // Cycles in one SCL period: clock_hz / baudrate, rounded to the nearest cycle by adding
+      // half the divisor first. At 150 MHz and 400 kHz this is 375.
+      const auto period = (clock_hz + baudrate / 2) / baudrate;
+
+      // Turn the period into register values, allowing for the cycles the hardware adds; see
+      // i2c_timing::scl_counts. For 375 cycles that is 224 low, 129 high and a spike filter of 14.
+      const auto counts = i2c_timing::scl_counts(period);
+      if (not counts)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+      const auto [low, high, spike_filter] = *counts;
+
+      // SDA must keep its value after SCL starts to fall, until SCL has finished falling. The
+      // specification allows a fall to take 300 ns, or 120 ns on a fast-mode-plus bus, so SDA is
+      // held for that long.
+      const auto hold_time = (baudrate < i2c_timing::fast_plus.baudrate)
+                                ? i2c_timing::fast.max_fall_time
+                                : i2c_timing::fast_plus.max_fall_time;
+      const auto hold = i2c_timing::cycles_for(clock_hz, hold_time);
+
+      // The hold has to end before SCL rises again, or the rate is too fast for this clock.
+      if (hold > low - i2c_timing::sda_hold_margin)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+
+      // The fast-mode speed setting is used for every rate, so the fast-mode (FS) count registers
+      // are the ones in use, including for standard mode and fast-mode plus.
+      hw().fs_scl_hcnt = high;
+      hw().fs_scl_lcnt = low;
+      hw().fs_spklen = spike_filter;
+
+      // Replace only the transmit hold field; the register also holds the receive hold.
+      hw().sda_hold = (hw().sda_hold & ~I2C_IC_SDA_HOLD_IC_SDA_TX_HOLD_BITS) |
+                      (hold << I2C_IC_SDA_HOLD_IC_SDA_TX_HOLD_LSB);
+
+      return i2c_timing::actual_baudrate(clock_hz, low, high, spike_filter);
+   }
+
+   /**
+    * @brief Gets the SCL frequency the hardware produces, not counting bus rise and fall times.
+    * @param clock_hz The frequency of the clock that drives the I2C block, in Hz.
+    * @return The baud rate in Hz.
+    */
+   [[nodiscard]] static auto baudrate(std::uint32_t clock_hz) noexcept -> std::uint32_t
+   {
+      return i2c_timing::actual_baudrate(
+         clock_hz, hw().fs_scl_lcnt, hw().fs_scl_hcnt, hw().fs_spklen);
    }
 
    // ------------------------------------------------------------------------------------

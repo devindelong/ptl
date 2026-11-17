@@ -7,24 +7,20 @@
  * @author Devin DeLong
  */
 
-#include <hardware/clocks.h>
-#include <hardware/gpio.h>
-#include <hardware/i2c.h>
-#include <pico/error.h>
-#include <pico/stdlib.h>
-
+#include "ptl/devices/i2c/max17048.hpp"
 #include "ptl/gpio.hpp"
 #include "ptl/gpio/gpio_function.hpp"
-#include "ptl/i2c/controller.hpp"
-#include "ptl/devices/i2c/max17048.hpp"
+#include "ptl/i2c/i2c_controller.hpp"
+
+#include <pico/stdlib.h>
 
 constexpr auto TIME_DELAY_MS = 1000;
 
-constexpr auto I2C_NUM = PICO_DEFAULT_I2C;
+using I2c = ptl::I2cController<PICO_DEFAULT_I2C>;
+using Max17048 = ptl::devices::i2c::Max17048<I2c>;
+
 constinit auto I2C_SDA_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
 constinit auto I2C_SCL_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
-
-auto& i2c_bus = ptl::i2c::controller_1;
 
 void init_pins()
 {
@@ -37,8 +33,16 @@ int main()
    stdio_init_all();
    init_pins();
 
-   i2c_bus.init(ptl::i2c::BaudRate::fast);
-   auto battery_monitor = ptl::devices::i2c::Max17048{i2c_bus};
+   if (not I2c::init(ptl::I2cMode::fast))
+   {
+      while (true)
+      {
+         printf("I2C init failed \n");
+         sleep_ms(TIME_DELAY_MS);
+      }
+   }
+
+   auto battery_monitor = Max17048{};
 
    while (true)
    {
