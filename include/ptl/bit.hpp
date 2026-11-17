@@ -12,8 +12,8 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
-#include <limits>
 #include <span>
 #include <type_traits>
 
@@ -21,9 +21,9 @@ namespace ptl
 {
 
 template <typename T>
-concept byte_representable =
-   (std::unsigned_integral<T> && sizeof(T) == std::numeric_limits<unsigned char>::digits) ||
-   std::same_as<T, std::byte>;
+concept byte_representable = std::same_as<std::remove_cv_t<T>, std::byte> ||
+                             std::same_as<std::remove_cv_t<T>, std::uint8_t> ||
+                             std::same_as<std::remove_cv_t<T>, unsigned char>;
 
 template <typename T>
 concept integral_or_enum = std::integral<T> or std::is_enum_v<T>;

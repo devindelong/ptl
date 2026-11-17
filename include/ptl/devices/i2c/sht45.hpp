@@ -182,7 +182,8 @@ class Sht45
       auto rh_data = buffer.subspan<3, 2>();
       auto rh_crc = buffer[5];
 
-      if (not(crc8_validate(temp_data, temp_crc) && crc8_validate(rh_data, rh_crc)))
+      using Crc = Crc8<crc8::Nrsc5>;
+      if (not(Crc::validate(temp_data, temp_crc) && Crc::validate(rh_data, rh_crc)))
       {
          return std::unexpected{Error::crc_check_failed};
       }
