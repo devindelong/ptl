@@ -1,14 +1,12 @@
-################################################################################
+# ==============================================================================
 #
-# @file CmakeLists.txt
-# @brief Root cmake build.
-# @author Devin DeLong
-# @date 2025-01-11
+# Copyright (c) 2026 Devin DeLong
+# SPDX-License-Identifier: BSD-3-clause
 #
-# @copyright Copyright (c) 2025, Devin DeLong
-#            See the LICENSE file for details.
+# Licensed under the BSD 3-Clause License.
+# See the license file in the project root for full license information.
 #
-################################################################################
+# ==============================================================================
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -21,8 +19,10 @@ include (${PICO_SDK_PATH}/pico_sdk_init.cmake)
 # ------------------------------------------------------------------------------
 
 project(ptl VERSION 0.0.1
-                 DESCRIPTION "Modern C++ wrapper for pico-sdk"
-                 LANGUAGES C CXX ASM)
+            DESCRIPTION "Modern C++ wrapper for pico-sdk"
+            LANGUAGES C CXX ASM)
+
+option(ENABLE_EXAMPLES "Enable example apps" ${PROJECT_IS_TOP_LEVEL})
 
 # Set aliases for the project directories.
 set(PTL_ROOT_PATH           ${PROJECT_SOURCE_DIR})
@@ -52,8 +52,6 @@ set(PTL_LIBRARY ${CMAKE_PROJECT_NAME})
 # Generate .clangd
 # ------------------------------------------------------------------------------
 
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
 add_custom_command(
   OUTPUT ${PTL_ROOT_PATH}/.clangd
   COMMAND ${PTL_SCRIPTS_PATH}/generate_clangd.sh ${CMAKE_CXX_COMPILER}
@@ -76,4 +74,8 @@ set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${PTL_ROOT_PA
 add_subdirectory (${PICO_SDK_PATH})
 add_subdirectory (${PTL_SOURCE_PATH})
 add_subdirectory (${PTL_PIO_PATH})
-add_subdirectory (${PTL_EXAMPLES_PATH})
+
+message (STATUS "Building example apps - ${ENABLE_EXAMPLES}")
+if (ENABLE_EXAMPLES)
+  add_subdirectory (${PTL_EXAMPLES_PATH})
+endif()
