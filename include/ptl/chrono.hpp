@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <concepts>
+#include <cstdint>
 #include <type_traits>
 
 namespace ptl::chrono
@@ -59,28 +60,53 @@ concept chrono_time_point = detail::chrono_time_point_impl<std::remove_cvref_t<T
 template <typename T>
 concept chrono_duration = detail::chrono_duration_impl<std::remove_cvref_t<T>>;
 
+/**
+ * @brief Clock that counts microseconds since boot, read from the Pico SDK's system timer.
+ *
+ * Meets the standard Clock requirements, so its time points and durations work with
+ * std::chrono. The representation is signed, so subtracting a later time point from an earlier
+ * one gives a negative duration, as it does for the standard clocks.
+ */
 struct AbsoluteClock
 {
-   using rep = uint64_t;
-   using period = std::micro;
-   using duration = std::chrono::duration<rep, period>;
-   using time_point = std::chrono::time_point<AbsoluteClock>;
+   using rep = std::int64_t;                                   ///< Tick count type.
+   using period = std::micro;                                  ///< One tick is one microsecond.
+   using duration = std::chrono::duration<rep, period>;        ///< Duration in ticks.
+   using time_point = std::chrono::time_point<AbsoluteClock>;  ///< Time since boot.
 
+   /// The clock never goes backwards.
    static constexpr bool is_steady = true;
 
-   static time_point now() noexcept { return time_point{duration{time_us_64()}}; }
-
-   // Convert to Pico SDK absolute_time_t
-   static absolute_time_t to_absolute_time_t(time_point tp) noexcept
+   /**
+    * @brief Gets the current time.
+    * @return The time since boot.
+    */
+   [[nodiscard]] static auto now() noexcept -> time_point
    {
-      return from_us_since_boot(tp.time_since_epoch().count());
+      return time_point{duration{static_cast<rep>(time_us_64())}};
    }
 
-   // Convert from Pico SDK absolute_time_t
-   static time_point from_absolute_time_t(absolute_time_t t) noexcept
+   /**
+    * @brief Converts a time point to the Pico SDK's absolute_time_t.
+    * @param tp The time point. Must not be before boot.
+    * @return The same time as an absolute_time_t.
+    */
+   [[nodiscard]] static auto to_absolute_time_t(time_point tp) noexcept -> absolute_time_t
    {
-      return time_point{duration{to_us_since_boot(t)}};
+      return from_us_since_boot(static_cast<std::uint64_t>(tp.time_since_epoch().count()));
+   }
+
+   /**
+    * @brief Converts a Pico SDK absolute_time_t to a time point.
+    * @param t The absolute time.
+    * @return The same time as a time point.
+    */
+   [[nodiscard]] static auto from_absolute_time_t(absolute_time_t t) noexcept -> time_point
+   {
+      return time_point{duration{static_cast<rep>(to_us_since_boot(t))}};
    }
 };
+
+static_assert(std::chrono::is_clock_v<AbsoluteClock>);
 
 } // namespace ptl::chrono
