@@ -8,7 +8,8 @@
  */
 
 #include "ptl/devices/i2c/sht45.hpp"
-#include "ptl/gpio.hpp"
+#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_group.hpp"
 #include "ptl/i2c/i2c.hpp"
 
 #include <pico/stdlib.h>
@@ -59,17 +60,21 @@ int main()
 
    while (true)
    {
-      sht45.measure();
-      sleep_ms(TIME_MEASURE_MS);
+      auto measurement = sht45.measure().and_then(
+         [&]
+         {
+            sleep_ms(TIME_MEASURE_MS);
+            return sht45.read();
+         });
 
-      if (auto measurement = sht45.read())
+      if (measurement)
       {
          const auto [temp, rh] = measurement.value();
          printf("Temp: %f, RH: %f \n", temp * 9.0 / 5.0 + 32.0, rh);
       }
       else
       {
-         printf("Could not read from SHT45 \n");
+         printf("Could not read from SHT45: %s\n", ptl::to_string(measurement.error().code).data());
       }
       sleep_ms(TIME_DELAY_MS);
 

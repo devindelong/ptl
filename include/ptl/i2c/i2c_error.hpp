@@ -31,6 +31,7 @@ enum class I2cErrorCode : std::uint8_t
    timeout,                  ///< The deadline passed; the transfer was aborted and the bus released
    bus_stuck,                ///< The controller could not abort, so the I2C block was reset
    aborted,                  ///< The hardware aborted for another reason; see abort_source
+   crc_check_failed,         ///< The data arrived but failed its CRC check; set by device drivers
 };
 
 /**
@@ -83,6 +84,8 @@ using I2cExpected = std::expected<T, I2cError>;
       return "bus_stuck";
    case I2cErrorCode::aborted:
       return "aborted";
+   case I2cErrorCode::crc_check_failed:
+      return "crc_check_failed";
    }
    return "unknown";
 }

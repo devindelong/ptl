@@ -12,12 +12,12 @@
 #include "ptl/bit.hpp"
 #include "ptl/crc.hpp"
 #include "ptl/endian.hpp"
+#include "ptl/i2c/i2c_error.hpp"
 
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <span>
 
@@ -47,13 +47,12 @@ class Sht45
    static constexpr auto address = std::uint8_t{0x44};
 
    /**
-    * @brief Error codes.
+    * @brief A type that holds a value on success or an i2c error on failure.
+    *
+    * A measurement that fails its CRC check is reported as I2cErrorCode::crc_check_failed.
     */
-   enum class Error
-   {
-      crc_check_failed,  /**< The CRC check failed */
-      i2c_message_failed /**< There was a problem with I2C communication */
-   };
+   template <typename T>
+   using Expected = I2cExpected<T>;
 
    /**
     * @brief The Measurement modes for the sensor.
@@ -110,36 +109,33 @@ class Sht45
    [[nodiscard]] constexpr auto get_mode() const noexcept -> MeasurementMode { return mode_; }
 
    /**
-    * @brief Tells the to begin measuring the temperature.
-    * @return True if the command succeeded, false otherwise.
+    * @brief Tells the sensor to begin measuring the temperature and humidity.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     * @note This performs an i2c write operation.
     */
-   auto measure() noexcept -> bool { return i2c_write(static_cast<std::byte>(mode_)); }
+   auto measure() noexcept -> Expected<void> { return i2c_write(static_cast<std::byte>(mode_)); }
 
    /**
     * @brief Tells the sensor to perform a soft reset.
-    * @return True if the command succeeded, false otherwise.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     * @note This performs an i2c write operation.
     */
-   auto reset() noexcept -> bool { return i2c_write(cmd_soft_reset); }
+   auto reset() noexcept -> Expected<void> { return i2c_write(cmd_soft_reset); }
 
    /**
-    * @brief Sets the Measurement mode for the SHT45 sensor.
+    * @brief Reads the measurement started by measure().
     *
-    * @return An expected type that either contains a tuple of the temperature and relative
-    * humidity values or an error code. The first element of the tuple is the temperature;
-    * the second is the relative humidtiy.
+    * @return The temperature and relative humidity on success, otherwise an error indicating why
+    * the read failed. A measurement that fails its CRC check is reported as
+    * I2cErrorCode::crc_check_failed.
     *
     * @note This performs an i2c read operation.
     */
-   [[nodiscard]] auto read() noexcept -> std::expected<Measurement, Error>
+   [[nodiscard]] auto read() noexcept -> Expected<Measurement>
    {
       auto buffer = std::array<std::byte, message_size_bytes>{};
-      if (not i2c_read(buffer))
-      {
-         return std::unexpected{Error::i2c_message_failed};
-      }
-      return parse(buffer);
+      return I2c::read_for(address, std::span{buffer}, transfer_timeout)
+         .and_then([&] { return parse(buffer); });
    }
 
  private:
@@ -168,12 +164,11 @@ class Sht45
    /**
     * @brief Parses the byte buffer sent from the sensor.
     *
-    * @return An expected type that either contains a tuple of the temperature and relative
-    * humidity values or an error code. The first element of the tuple is the temperature;
-    * the second is the relative humidtiy.
+    * @return The temperature and relative humidity, or I2cErrorCode::crc_check_failed if either
+    * CRC does not match.
     */
    [[nodiscard]] static constexpr auto parse(std::span<const std::byte> buffer) noexcept
-      -> std::expected<Measurement, Error>
+      -> Expected<Measurement>
    {
       // Temperature data in bytes.
       auto temp_data = buffer.subspan<0, 2>();
@@ -185,7 +180,8 @@ class Sht45
       using Crc = Crc8<crc8::Nrsc5>;
       if (not(Crc::validate(temp_data, temp_crc) && Crc::validate(rh_data, rh_crc)))
       {
-         return std::unexpected{Error::crc_check_failed};
+         return std::unexpected{I2cError{
+            .code = I2cErrorCode::crc_check_failed, .bytes_transferred = buffer.size()}};
       }
 
       return Measurement{
@@ -195,20 +191,11 @@ class Sht45
 
    /**
     * @brief Sends a command byte to the sensor.
-    * @return Whether the sensor acknowledged it.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
-   auto i2c_write(std::byte command) noexcept -> bool
+   auto i2c_write(std::byte command) noexcept -> Expected<void>
    {
-      return I2c::write_for(address, std::array{command}, transfer_timeout).has_value();
-   }
-
-   /**
-    * @brief Reads a measurement from the sensor.
-    * @return Whether the whole measurement was read.
-    */
-   auto i2c_read(std::span<std::byte, message_size_bytes> buffer) noexcept -> bool
-   {
-      return I2c::read_for(address, buffer, transfer_timeout).has_value();
+      return I2c::write_for(address, std::array{command}, transfer_timeout);
    }
 
  private:

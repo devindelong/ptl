@@ -7,8 +7,10 @@
  * @author Devin DeLong
  */
 
-#include "ptl/gpio.hpp"
-
+#include "ptl/gpio/gpio.hpp"
+#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_pad.hpp"
+#include "ptl/gpio/scoped_gpio.hpp"
 #include "ptl/spi/spi.hpp"
 
 #include <boards/sparkfun_thingplus_rp2350.h>
