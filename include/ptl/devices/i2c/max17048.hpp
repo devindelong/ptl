@@ -112,6 +112,44 @@ class Max17048
    // Disable hibernate mode.
    static constexpr auto hibernate_disable = std::uint16_t{0x0000};
 
+   // --------------------------------------------------------------------------
+   // CONFIG - Register bits
+   // --------------------------------------------------------------------------
+
+   // R/W - Upper byte: RCOMP, the temperature compensation value.
+   static constexpr auto config_rcomp_mask = std::uint16_t{0xFF00};
+   // R/W - Puts the IC in sleep mode when MODE.EnSleep is set.
+   static constexpr auto config_sleep = std::uint16_t{0x0080};
+   // R/W - ALSC: alerts when SOC changes by at least 1%.
+   static constexpr auto config_alsc = std::uint16_t{0x0040};
+   // R/W - ALRT: set by the IC when an alert occurs. The ALRT pin stays low until it is cleared.
+   static constexpr auto config_alrt = std::uint16_t{0x0020};
+   // R/W - ATHD: the low SOC alert fires at (32 - ATHD)%.
+   static constexpr auto config_athd_mask = std::uint16_t{0x001F};
+
+   // --------------------------------------------------------------------------
+   // STATUS - Register bits
+   // --------------------------------------------------------------------------
+
+   // R/W - The alert flags RI, VH, VL, VR, HD and SC (bits 8-13).
+   static constexpr auto status_alert_flags = std::uint16_t{0x3F00};
+   // R/W - EnVR: enables the voltage reset alert (STATUS.VR).
+   static constexpr auto status_enable_voltage_reset_alert = std::uint16_t{0x4000};
+
+   // --------------------------------------------------------------------------
+   // Unit conversions
+   // --------------------------------------------------------------------------
+
+   // VALRT.MIN and VALRT.MAX: 1 LSB = 20mV.
+   static constexpr auto voltage_alert_mv_units = std::uint16_t{20};
+   // CRATE and HIBRT.HibThr: 1 LSB = 0.208%/hr.
+   static constexpr auto charge_rate_units = 0.208f;
+   // HIBRT.ActThr: 1 LSB = 1.25mV, so mV = raw * 5 / 4.
+   static constexpr auto active_threshold_max_mv = std::uint16_t{255 * 5 / 4};
+   // The ATHD field sets the low SOC alert between 1% and 32%.
+   static constexpr auto low_charge_min_percent = std::uint8_t{1};
+   static constexpr auto low_charge_max_percent = std::uint8_t{32};
+
  public:
    /**
     * @brief The 7-bit i2c address of the device.
@@ -143,6 +181,21 @@ class Max17048
    {
       std::uint16_t min; ///< Min voltage alert level in mV
       std::uint16_t max; ///< Max voltage alert level in mV
+   };
+
+   /**
+    * @brief Hibernate mode entry and exit thresholds (HIBRT register).
+    *
+    * The IC enters hibernate mode when the absolute charge rate stays below hibernate_rate for
+    * 6 minutes, and leaves it when the cell voltage differs from its estimated open-circuit
+    * voltage by more than active_voltage_mv at any ADC sample.
+    *
+    * The default thresholds are hibernate_rate = 9.984%/hr, active_voltage_mv = 60mV.
+    */
+   struct HibernateThresholds
+   {
+      float hibernate_rate;            ///< %/hr. 1 LSB = 0.208%/hr, max 53.04%/hr.
+      std::uint16_t active_voltage_mv; ///< mV. 1 LSB = 1.25mV, max 318mV.
    };
 
    /**
@@ -274,19 +327,148 @@ class Max17048
    [[nodiscard]] auto read_alerts() noexcept -> Expected<AlertFlags>;
 
    /**
-    * @brief Clears all alert flags and the reset indicator in the STATUS register.
+    * @brief Clears all alert flags and the reset indicator, and de-asserts the ALRT pin.
     *
-    * Call this after processing alerts to de-assert the ALRT pin.
+    * Clears the flag bits in STATUS and the ALRT bit in CONFIG. The other bits in both registers,
+    * such as STATUS.EnVR and the CONFIG settings, are kept. Call this after processing alerts.
+    *
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto clear_alerts() noexcept -> Expected<void>;
+
+   /**
+    * @brief Enables or disables the voltage reset alert (STATUS.EnVR).
+    *
+    * When enabled, the IC raises an alert (STATUS.VR) when VCELL drops below the VRESET threshold.
+    * Off at power-on.
+    *
+    * @param enable True to enable the alert.
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto set_voltage_reset_alert(bool enable) noexcept -> Expected<void>;
+
+   /**
+    * @brief Enables or disables the alert on every 1% change in state of charge (CONFIG.ALSC).
+    *
+    * Off at power-on.
+    *
+    * @param enable True to enable the alert.
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto set_charge_change_alert(bool enable) noexcept -> Expected<void>;
+
+   /**
+    * @brief Reads the state of charge at which the low charge alert fires (CONFIG.ATHD).
+    *
+    * @return The threshold in percent (1-32) on success, otherwise an error indicating why the
+    * read failed.
+    */
+   [[nodiscard]] auto read_low_charge_threshold() noexcept -> Expected<std::uint8_t>;
+
+   /**
+    * @brief Writes the state of charge at which the low charge alert fires (CONFIG.ATHD).
+    *
+    * The threshold must be in the range [1, 32] percent and will be clamped if outside of that
+    * range. The power-on default is 4%.
+    *
+    * @param percent The threshold in percent.
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto write_low_charge_threshold(std::uint8_t percent) noexcept -> Expected<void>;
+
+   /**
+    * @brief Reads the temperature compensation value (CONFIG.RCOMP).
+    *
+    * @return The RCOMP value on success, otherwise an error indicating why the read failed.
+    */
+   [[nodiscard]] auto read_rcomp() noexcept -> Expected<std::uint8_t>;
+
+   /**
+    * @brief Writes the temperature compensation value (CONFIG.RCOMP).
+    *
+    * For best accuracy the host should update RCOMP as the battery temperature changes. With the
+    * default battery model (RCOMP0 = 0x97, TempCoUp = -0.5, TempCoDown = -5.0):
+    *
+    *    RCOMP = RCOMP0 + (T - 20) * TempCoUp     for T > 20°C
+    *    RCOMP = RCOMP0 + (T - 20) * TempCoDown   otherwise
+    *
+    * A custom battery model provides its own values.
+    *
+    * @param rcomp The RCOMP value.
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto write_rcomp(std::uint8_t rcomp) noexcept -> Expected<void>;
+
+   /**
+    * @brief Puts the IC in sleep mode.
+    *
+    * Sets MODE.EnSleep and CONFIG.SLEEP. In sleep mode the IC halts all operations, so the
+    * measurements and alerts stop updating until wake() is called.
+    *
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto sleep() noexcept -> Expected<void>;
+
+   /**
+    * @brief Takes the IC out of sleep mode by clearing CONFIG.SLEEP.
+    *
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   auto wake() noexcept -> Expected<void>;
+
+   /**
+    * @brief Checks whether the IC is in hibernate mode (MODE.HibStat).
+    *
+    * @return True if the IC is hibernating on success, otherwise an error indicating why the read
+    * failed.
+    */
+   [[nodiscard]] auto is_hibernating() noexcept -> Expected<bool>;
+
+   /**
+    * @brief Reads the hibernate mode entry and exit thresholds.
+    *
+    * @return The thresholds on success, otherwise an error indicating why the read failed.
+    */
+   [[nodiscard]] auto read_hibernate_thresholds() noexcept -> Expected<HibernateThresholds>;
+
+   /**
+    * @brief Writes the hibernate mode entry and exit thresholds.
+    *
+    * Values above the maximums in HibernateThresholds are clamped.
+    *
+    * @param thresholds The thresholds.
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
+    */
+   auto write_hibernate_thresholds(HibernateThresholds thresholds) noexcept -> Expected<void>;
+
+   /**
+    * @brief Keeps the IC in hibernate mode all the time.
     *
     * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
-   auto clear_alerts() noexcept -> Expected<void>;
+   auto always_hibernate() noexcept -> Expected<void>;
+
+   /**
+    * @brief Stops the IC from entering hibernate mode.
+    *
+    * @return An empty std::expected on success, otherwise an error indicating why the write failed.
+    */
+   auto disable_hibernate() noexcept -> Expected<void>;
 
    /**
     * @brief Sends a quick-start command to the device.
     *
     * This forces the IC to restart the fuel-gauge algorithm from an open-circuit voltage
     * measurement. Causes a brief SOC discontinuity. Use only when the cell is relaxed.
+    *
+    * This also clears MODE.EnSleep, so call sleep() again afterwards if needed.
     *
     * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
@@ -295,12 +477,17 @@ class Max17048
    /**
     * @brief Sends a power-on-reset command. The device reloads all OTP registers.
     *
+    * The IC resets as the last bit is clocked in, so it does not acknowledge the final byte. That
+    * NACK is treated as success.
+    *
     * @return An empty std::expected on success, otherwise an error indicating why the write failed.
     */
    auto reset() noexcept -> Expected<void>;
 
    /**
     * @brief Writes voltage alert levels to the device.
+    *
+    * Levels must be in the range [0, 5100] mV and will be clamped if outside of that range.
     *
     * @param voltage_alerts A struct containing the min and max voltage levels.
     * @return An empty std::expected on success, otherwise an error indicating why the write failed.
@@ -318,7 +505,8 @@ class Max17048
    /**
     * @brief Reads the charge rate from the CRATE register.
     *
-    * The charge rate is in units of percent per hour.
+    * The charge rate is in units of percent per hour. Positive while charging, negative while
+    * discharging.
     *
     * @return An expected containing the charge rate on success., otherwise an error indicating why
     * the read failed.
@@ -390,6 +578,21 @@ class Max17048
     */
    [[nodiscard]] auto write_register_(std::byte reg, RegisterValue value) noexcept
       -> Expected<void>;
+
+   /**
+    * @brief Changes some bits of a register and keeps the rest.
+    *
+    * Reads the register, clears the bits in clear_mask, sets the bits in set_mask, and writes the
+    * result back.
+    *
+    * @param reg The register to modify.
+    * @param clear_mask The bits to clear.
+    * @param set_mask The bits to set.
+    * @return An empty std::expected on success, otherwise an error indicating why the transfer
+    * failed.
+    */
+   [[nodiscard]] auto modify_register_(
+      std::byte reg, RegisterValue clear_mask, RegisterValue set_mask) noexcept -> Expected<void>;
 };
 
 // --------------------------------------------------------------------------
@@ -508,8 +711,116 @@ auto Max17048<I2c>::read_alerts() noexcept -> Expected<AlertFlags>
 template <typename I2c>
 auto Max17048<I2c>::clear_alerts() noexcept -> Expected<void>
 {
-   // Not going to work properly.
-   return write_register_(status_register, 0x0000);
+   // Writing the whole STATUS register would also clear EnVR, so only clear the flag bits. The
+   // ALRT pin stays asserted until CONFIG.ALRT is cleared as well.
+   return modify_register_(status_register, status_alert_flags, 0).and_then(
+      [this] { return modify_register_(config_register, config_alrt, 0); });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::set_voltage_reset_alert(bool enable) noexcept -> Expected<void>
+{
+   // Leave the flag bits alone. Writing 1 to them does not set them, but writing 0 clears them.
+   return enable ? modify_register_(status_register, 0, status_enable_voltage_reset_alert)
+                 : modify_register_(status_register, status_enable_voltage_reset_alert, 0);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::set_charge_change_alert(bool enable) noexcept -> Expected<void>
+{
+   return enable ? modify_register_(config_register, 0, config_alsc)
+                 : modify_register_(config_register, config_alsc, 0);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_low_charge_threshold() noexcept -> Expected<std::uint8_t>
+{
+   return read_register_(config_register)
+      .transform(
+         [](RegisterValue raw)
+         { return static_cast<std::uint8_t>(low_charge_max_percent - (raw & config_athd_mask)); });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_low_charge_threshold(std::uint8_t percent) noexcept -> Expected<void>
+{
+   const auto clamped = std::clamp(percent, low_charge_min_percent, low_charge_max_percent);
+   const auto athd = static_cast<RegisterValue>(low_charge_max_percent - clamped);
+   return modify_register_(config_register, config_athd_mask, athd);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_rcomp() noexcept -> Expected<std::uint8_t>
+{
+   return read_register_(config_register)
+      .transform([](RegisterValue raw) { return static_cast<std::uint8_t>(shr(raw, 8)); });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_rcomp(std::uint8_t rcomp) noexcept -> Expected<void>
+{
+   return modify_register_(
+      config_register, config_rcomp_mask, shl(static_cast<RegisterValue>(rcomp), 8));
+}
+
+template <typename I2c>
+auto Max17048<I2c>::sleep() noexcept -> Expected<void>
+{
+   // QuickStart and EnSleep are the only writable MODE bits, so writing the whole register is safe.
+   return write_register_(mode_register, mode_enable_sleep)
+      .and_then([this] { return modify_register_(config_register, 0, config_sleep); });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::wake() noexcept -> Expected<void>
+{
+   return modify_register_(config_register, config_sleep, 0);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::is_hibernating() noexcept -> Expected<bool>
+{
+   return read_register_(mode_register)
+      .transform([](RegisterValue raw) { return (raw & mode_hibernate_status) != 0; });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::read_hibernate_thresholds() noexcept -> Expected<HibernateThresholds>
+{
+   return read_register_(hibernate_register)
+      .transform(
+         [](RegisterValue raw) -> HibernateThresholds
+         {
+            auto bytes = to_bytes(raw);
+            auto rate = static_cast<float>(std::to_underlying(bytes[1])) * charge_rate_units;
+            auto active_mv = static_cast<std::uint16_t>(std::to_underlying(bytes[0]) * 5u / 4u);
+            return {.hibernate_rate = rate, .active_voltage_mv = active_mv};
+         });
+}
+
+template <typename I2c>
+auto Max17048<I2c>::write_hibernate_thresholds(HibernateThresholds thresholds) noexcept
+   -> Expected<void>
+{
+   // Round the rate to the nearest LSB, then clamp both fields to one byte.
+   const auto rate_lsb =
+      std::clamp(thresholds.hibernate_rate / charge_rate_units + 0.5f, 0.0f, 255.0f);
+   const auto active_mv = std::min(thresholds.active_voltage_mv, active_threshold_max_mv);
+   auto bytes = ByteArray<2>{
+      static_cast<std::byte>(active_mv * 4u / 5u), static_cast<std::byte>(rate_lsb)};
+   return write_register_(hibernate_register, from_bytes<RegisterValue>(bytes));
+}
+
+template <typename I2c>
+auto Max17048<I2c>::always_hibernate() noexcept -> Expected<void>
+{
+   return write_register_(hibernate_register, hibernate_enable);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::disable_hibernate() noexcept -> Expected<void>
+{
+   return write_register_(hibernate_register, hibernate_disable);
 }
 
 template <typename I2c>
@@ -521,16 +832,30 @@ auto Max17048<I2c>::quick_start() noexcept -> Expected<void>
 template <typename I2c>
 auto Max17048<I2c>::reset() noexcept -> Expected<void>
 {
-   return write_register_(command_register, command_por);
+   // The IC resets as the last bit is clocked in and never acknowledges the final byte, so a data
+   // NACK after the register byte and first data byte were acknowledged means the command landed.
+   return write_register_(command_register, command_por)
+      .or_else(
+         [](I2cError error) -> Expected<void>
+         {
+            if (error.code == I2cErrorCode::data_nack and error.bytes_transferred == 2)
+            {
+               return {};
+            }
+            return std::unexpected(error);
+         });
 }
 
 template <typename I2c>
 auto Max17048<I2c>::write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>
 {
-   auto bytes = ByteArray<2>{
-      static_cast<std::byte>(voltage_alerts.max / 20u),
-      static_cast<std::byte>(voltage_alerts.min / 20u)};
-   return write_register_(voltage_alert_register, std::bit_cast<RegisterValue>(bytes));
+   // Each level is one byte, so anything above 255 * 20mV would wrap without the clamp.
+   static constexpr auto max_mv = static_cast<std::uint16_t>(255 * voltage_alert_mv_units);
+   auto to_byte = [](std::uint16_t mv)
+   { return static_cast<std::byte>(std::min(mv, max_mv) / voltage_alert_mv_units); };
+   // MIN is the upper byte and MAX the lower byte.
+   auto bytes = ByteArray<2>{to_byte(voltage_alerts.max), to_byte(voltage_alerts.min)};
+   return write_register_(voltage_alert_register, from_bytes<RegisterValue>(bytes));
 }
 
 template <typename I2c>
@@ -541,8 +866,10 @@ auto Max17048<I2c>::read_voltage_alerts() noexcept -> Expected<VoltageAlerts>
          [](auto raw) -> VoltageAlerts
          {
             auto bytes = to_bytes(raw);
-            auto min = static_cast<std::uint16_t>(std::to_underlying(bytes[1]) * 20u);
-            auto max = static_cast<std::uint16_t>(std::to_underlying(bytes[0]) * 20u);
+            auto min =
+               static_cast<std::uint16_t>(std::to_underlying(bytes[1]) * voltage_alert_mv_units);
+            auto max =
+               static_cast<std::uint16_t>(std::to_underlying(bytes[0]) * voltage_alert_mv_units);
             return {.min = min, .max = max};
          });
 }
@@ -551,7 +878,12 @@ template <typename I2c>
 auto Max17048<I2c>::read_charge_rate() noexcept -> Expected<float>
 {
    return read_register_(charge_rate_register)
-      .transform([](auto raw) -> float { return static_cast<float>(raw) * 0.208f; });
+      .transform(
+         [](RegisterValue raw) -> float
+         {
+            // CRATE is two's complement: negative while discharging.
+            return static_cast<float>(std::bit_cast<std::int16_t>(raw)) * charge_rate_units;
+         });
 }
 
 template <typename I2c>
@@ -609,6 +941,18 @@ auto Max17048<I2c>::write_register_(std::byte reg, RegisterValue value) noexcept
    auto tx_buffer = ByteArray<3>{reg};
    to_bytes(native_to_big(value), std::span{tx_buffer}.last<2>());
    return I2c::write_for(address, tx_buffer, transfer_timeout);
+}
+
+template <typename I2c>
+auto Max17048<I2c>::modify_register_(
+   std::byte reg, RegisterValue clear_mask, RegisterValue set_mask) noexcept -> Expected<void>
+{
+   return read_register_(reg).and_then(
+      [=, this](RegisterValue value)
+      {
+         const auto updated = static_cast<RegisterValue>((value & ~clear_mask) | set_mask);
+         return write_register_(reg, updated);
+      });
 }
 
 } // namespace ptl::devices::i2c
