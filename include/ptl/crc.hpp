@@ -9,8 +9,8 @@
 
 #pragma once
 
-#include "ptl/algorithm.hpp"
 #include "ptl/bit.hpp"
+#include "ptl/functional.hpp"
 
 #include <array>
 #include <concepts>
@@ -18,7 +18,6 @@
 #include <cstdint>
 #include <limits>
 #include <ranges>
-#include <span>
 
 namespace ptl
 {
@@ -189,15 +188,15 @@ private:
       return value;
    }
 
-      /**
-       * @brief Works out one entry of the table: the CRC of a single byte, one bit at a time.
-       *
-       * Unreflected: each step shifts the value left. If the bit shifted out of the top was 1, the
-       * polynomial is XORed in.
-       *
-       * Reflected: the same thing mirrored. Each step shifts the value right, and if the bit
-       * shifted out of the bottom was 1, the bit-reversed polynomial is XORed in.
-       */
+   /**
+    * @brief Works out one entry of the table: the CRC of a single byte, one bit at a time.
+    *
+    * Unreflected: each step shifts the value left. If the bit shifted out of the top was 1, the
+    * polynomial is XORed in.
+    *
+    * Reflected: the same thing mirrored. Each step shifts the value right, and if the bit
+    * shifted out of the bottom was 1, the bit-reversed polynomial is XORed in.
+    */
    [[nodiscard]] static constexpr auto table_entry_(std::uint8_t value) noexcept -> std::uint8_t
    {
       for ([[maybe_unused]] const auto bit : std::views::iota(0, bit_count))
@@ -220,11 +219,11 @@ private:
       return value;
    }
 
-      /// The CRC of every possible byte, so that a message costs one lookup per byte. Entry i is
-      /// the CRC of the byte i. There is one table per policy, built at compile time.
-      static constexpr auto table_ = make_lut<table_size>(
-         [](std::size_t index) { return table_entry_(static_cast<std::uint8_t>(index)); });
-   };
+   /// The CRC of every possible byte, so that a message costs one lookup per byte. Entry i is
+   /// the CRC of the byte i. There is one table per policy, built at compile time.
+   static constexpr auto table_ = make_lut<table_size>(
+      [](std::size_t index) { return table_entry_(static_cast<std::uint8_t>(index)); });
+};
 
 // ---------------------------------------------------------------------------------------
 // Tests
