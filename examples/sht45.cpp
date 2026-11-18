@@ -18,24 +18,24 @@
 constexpr auto TIME_MEASURE_MS = 20;
 constexpr auto TIME_DELAY_MS = 1000;
 
-using i2c0_pins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
-using led_group_0 = ptl::GpioGroup<6, 8>;
-using led_group_1 = ptl::GpioGroup<7, 9>;
+using I2cPins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
+using LedGroup0 = ptl::GpioGroup<6, 8>;
+using LedGroup1 = ptl::GpioGroup<7, 9>;
 
 using I2c = ptl::I2cController<PICO_DEFAULT_I2C>;
 using Sht45 = ptl::devices::i2c::Sht45<I2c>;
 
 void init_pins()
 {
-   i2c0_pins::set_function(ptl::GpioFunction::i2c);
+   I2cPins::set_function(ptl::GpioFunction::i2c);
 
-   led_group_0::init();
-   led_group_0::set_direction_output();
-   led_group_0::output_low();
+   LedGroup0::init();
+   LedGroup0::set_direction_output();
+   LedGroup0::output_low();
 
-   led_group_1::init();
-   led_group_1::set_direction_output();
-   led_group_1::output_high();
+   LedGroup1::init();
+   LedGroup1::set_direction_output();
+   LedGroup1::output_high();
 
    // cyw43_arch_init();
    // cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, false);
@@ -73,11 +73,11 @@ int main()
       }
       sleep_ms(TIME_DELAY_MS);
 
-      led_group_0::toggle_output();
-      led_group_1::toggle_output();
+      LedGroup0::toggle_output();
+      LedGroup1::toggle_output();
 
-      auto x = led_group_0::read_output();
-      auto pins = led_group_0::indices();
+      auto x = LedGroup0::read_output();
+      auto pins = LedGroup0::indices();
 
       printf("LED_GROUP_A output: %i, %i \n", x[0], x[1]);
       printf("LED_GROUP_A pins: %i, %i \n", pins[0], pins[1]);

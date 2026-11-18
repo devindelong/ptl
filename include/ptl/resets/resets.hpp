@@ -32,9 +32,9 @@ namespace ptl
  * can be used:
  *
  * @code
- * using spi_resets = Resets<ResetBlock::spi0, ResetBlock::dma>;
+ * using SpiResets = Resets<ResetBlock::spi0, ResetBlock::dma>;
  *
- * spi_resets::restart(); // start both from a known state
+ * SpiResets::restart(); // start both from a known state
  * @endcode
  *
  * Holding a block that the running program depends on (for example io_bank0, pads_bank0,
@@ -184,9 +184,9 @@ public:
 };
 
 template <std::size_t Index>
-using SpiReset = Resets<spi_reset_block_v<Index>>;
+using SpiReset = Resets<SpiResetBlock_v<Index>>;
 
 template <std::size_t Index>
-using I2cReset = Resets<i2c_reset_block_v<Index>>;
+using I2cReset = Resets<I2cResetBlock_v<Index>>;
 
 } // namespace ptl

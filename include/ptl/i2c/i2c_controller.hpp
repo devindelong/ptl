@@ -41,15 +41,15 @@ namespace ptl
  * @tparam Index The I2C instance number.
  */
 template <std::size_t Index>
-struct i2c_hardware_address;
+struct I2cHardwareAddress;
 
 template <>
-struct i2c_hardware_address<0> : std::integral_constant<std::uintptr_t, I2C0_BASE>
+struct I2cHardwareAddress<0> : std::integral_constant<std::uintptr_t, I2C0_BASE>
 {
 };
 
 template <>
-struct i2c_hardware_address<1> : std::integral_constant<std::uintptr_t, I2C1_BASE>
+struct I2cHardwareAddress<1> : std::integral_constant<std::uintptr_t, I2C1_BASE>
 {
 };
 
@@ -58,7 +58,7 @@ struct i2c_hardware_address<1> : std::integral_constant<std::uintptr_t, I2C1_BAS
  * @tparam Index The I2C instance number.
  */
 template <std::size_t Index>
-inline constexpr auto i2c_hardware_address_v = i2c_hardware_address<Index>::value;
+inline constexpr auto I2cHardwareAddress_v = I2cHardwareAddress<Index>::value;
 
 /**
  * @brief Checks if the I2C index is within the valid range.
@@ -69,12 +69,12 @@ concept valid_i2c_index = std::cmp_less(Index, system::num_i2cs);
 
 template <std::size_t Index>
    requires valid_i2c_index<Index>
-class I2cController : public BasicI2c<i2c_hardware_address_v<Index>>
+class I2cController : public BasicI2c<I2cHardwareAddress_v<Index>>
 {
    // The register-level I2C interface this controller builds on.
-   using Base = BasicI2c<i2c_hardware_address_v<Index>>;
-   using Reset = Resets<i2c_reset_block_v<Index>>;
-   using Clock = chrono::absolute_clock;
+   using Base = BasicI2c<I2cHardwareAddress_v<Index>>;
+   using Reset = Resets<I2cResetBlock_v<Index>>;
+   using Clock = chrono::AbsoluteClock;
 
 public:
    /**

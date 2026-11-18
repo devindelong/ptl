@@ -69,11 +69,11 @@ class Gpio
 {
 
 #if PTL_HAVE_GPIO_COPROCESSOR
-   using gpio_coprocessor_type = GpioProcessor::Bit;
+   using GpioCoprocessorType = GpioProcessor::Bit;
 #endif
 
-   using pad_type = GpioPad<Index>;
-   using irq_type = GpioIrq<Index>;
+   using PadType = GpioPad<Index>;
+   using IrqType = GpioIrq<Index>;
 
 public:
    /**
@@ -161,7 +161,7 @@ public:
    static auto put_direction(GpioDirection direction) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::put_output_enable(
+      GpioCoprocessorType::put_output_enable(
          to_coprocessor_(Index), std::to_underlying(direction));
 #else
       switch (direction)
@@ -181,7 +181,7 @@ public:
    static auto set_direction_output() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output_enable(to_coprocessor_(Index));
+      GpioCoprocessorType::set_output_enable(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
 #endif
@@ -193,7 +193,7 @@ public:
    static auto set_direction_input() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output_enable(to_coprocessor_(Index));
+      GpioCoprocessorType::clear_output_enable(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
 #endif
@@ -204,7 +204,7 @@ public:
    static auto toggle_direction() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output_enable(to_coprocessor_(Index));
+      GpioCoprocessorType::toggle_output_enable(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_oe_togl, sio_hw->gpio_hi_oe_togl);
 #endif
@@ -224,7 +224,7 @@ public:
    static auto put_output(GpioOutput level) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::put_output(to_coprocessor_(Index), std::to_underlying(level));
+      GpioCoprocessorType::put_output(to_coprocessor_(Index), std::to_underlying(level));
 #else
       switch (level)
       {
@@ -242,7 +242,7 @@ public:
    static auto output_high() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output(to_coprocessor_(Index));
+      GpioCoprocessorType::set_output(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
 #endif
@@ -254,7 +254,7 @@ public:
    static auto output_low() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output(to_coprocessor_(Index));
+      GpioCoprocessorType::clear_output(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
 #endif
@@ -266,7 +266,7 @@ public:
    static auto toggle_output() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output(to_coprocessor_(Index));
+      GpioCoprocessorType::toggle_output(to_coprocessor_(Index));
 #else
       write_registers_(sio_hw->gpio_togl, sio_hw->gpio_hi_togl);
 #endif
@@ -283,7 +283,7 @@ public:
    static auto set_direction_output_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output_enable_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::set_output_enable_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -299,7 +299,7 @@ public:
    static auto set_direction_input_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output_enable_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::clear_output_enable_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -314,7 +314,7 @@ public:
    static auto toggle_direction_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output_enable_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::toggle_output_enable_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -334,7 +334,7 @@ public:
    static auto output_high_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::set_output_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -350,7 +350,7 @@ public:
    static auto output_low_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::clear_output_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -366,7 +366,7 @@ public:
    static auto toggle_output_if(bool cond) noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output_if(to_coprocessor_(Index), cond);
+      GpioCoprocessorType::toggle_output_if(to_coprocessor_(Index), cond);
 #else
       if (cond)
       {
@@ -421,19 +421,19 @@ public:
     * @param pull The pull configuration.
     * @see GpioPad::set_pull
     */
-   static auto set_pull(GpioPull pull) noexcept -> void { pad_type::set_pull(pull); }
+   static auto set_pull(GpioPull pull) noexcept -> void { PadType::set_pull(pull); }
 
    /**
     * @brief Gets the pad's pull resistor configuration.
     * @return The current pull configuration.
     */
-   [[nodiscard]] static auto get_pull() noexcept -> GpioPull { return pad_type::get_pull(); }
+   [[nodiscard]] static auto get_pull() noexcept -> GpioPull { return PadType::get_pull(); }
 
    /**
     * @brief Checks whether the pull-up is enabled.
     * @return True for GpioPull::up and GpioPull::bus_keep.
     */
-   [[nodiscard]] static auto is_pulled_up() noexcept -> bool { return pad_type::is_pulled_up(); }
+   [[nodiscard]] static auto is_pulled_up() noexcept -> bool { return PadType::is_pulled_up(); }
 
    /**
     * @brief Checks whether the pull-down is enabled.
@@ -441,19 +441,19 @@ public:
     */
    [[nodiscard]] static auto is_pulled_down() noexcept -> bool
    {
-      return pad_type::is_pulled_down();
+      return PadType::is_pulled_down();
    }
 
    /**
     * @brief Enables the input Schmitt trigger.
     * @see GpioPad::enable_input_hysteresis
     */
-   static auto enable_input_hysteresis() noexcept -> void { pad_type::enable_input_hysteresis(); }
+   static auto enable_input_hysteresis() noexcept -> void { PadType::enable_input_hysteresis(); }
 
    /**
     * @brief Disables the input Schmitt trigger.
     */
-   static auto disable_input_hysteresis() noexcept -> void { pad_type::disable_input_hysteresis(); }
+   static auto disable_input_hysteresis() noexcept -> void { PadType::disable_input_hysteresis(); }
 
    /**
     * @brief Checks whether the input Schmitt trigger is enabled.
@@ -461,7 +461,7 @@ public:
     */
    [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> bool
    {
-      return pad_type::input_hysteresis_enabled();
+      return PadType::input_hysteresis_enabled();
    }
 
    /**
@@ -469,7 +469,7 @@ public:
     * @param slew The slew rate.
     * @see gpio_slew_rate
     */
-   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void { pad_type::set_slew_rate(slew); }
+   static auto set_slew_rate(GpioSlewRate slew) noexcept -> void { PadType::set_slew_rate(slew); }
 
    /**
     * @brief Gets the output slew rate.
@@ -477,7 +477,7 @@ public:
     */
    [[nodiscard]] static auto get_slew_rate() noexcept -> GpioSlewRate
    {
-      return pad_type::get_slew_rate();
+      return PadType::get_slew_rate();
    }
 
    /**
@@ -487,7 +487,7 @@ public:
     */
    static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
-      pad_type::set_drive_strength(drive);
+      PadType::set_drive_strength(drive);
    }
 
    /**
@@ -496,7 +496,7 @@ public:
     */
    [[nodiscard]] static auto get_drive_strength() noexcept -> GpioDriveStrength
    {
-      return pad_type::get_drive_strength();
+      return PadType::get_drive_strength();
    }
 
    // ------------------------------------------------------------------------------------
@@ -516,7 +516,7 @@ public:
    static auto set_irq_callback(GpioIrqCallback callback, void* context = nullptr) noexcept
       -> void
    {
-      irq_type::set_callback(callback, context);
+      IrqType::set_callback(callback, context);
    }
 
    /**
@@ -524,7 +524,7 @@ public:
     *
     * Interrupts that are still enabled are acknowledged but call nothing.
     */
-   static auto clear_irq_callback() noexcept -> void { irq_type::clear_callback(); }
+   static auto clear_irq_callback() noexcept -> void { IrqType::clear_callback(); }
 
    /**
     * @brief Enables interrupt events for this pin on the calling core.
@@ -534,7 +534,7 @@ public:
     *
     * @param events The events to enable. Events that are already enabled stay enabled.
     */
-   static auto enable_irq(GpioIrqEvent events) noexcept -> void { irq_type::enable(events); }
+   static auto enable_irq(GpioIrqEvent events) noexcept -> void { IrqType::enable(events); }
 
    /**
     * @brief Disables interrupt events for this pin on the calling core.
@@ -542,7 +542,7 @@ public:
     */
    static auto disable_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
-      irq_type::disable(events);
+      IrqType::disable(events);
    }
 
    /**
@@ -551,7 +551,7 @@ public:
     */
    [[nodiscard]] static auto irq_enabled_events() noexcept -> GpioIrqEvent
    {
-      return irq_type::enabled_events()[0];
+      return IrqType::enabled_events()[0];
    }
 
    /**
@@ -560,7 +560,7 @@ public:
     */
    [[nodiscard]] static auto pending_irq_events() noexcept -> GpioIrqEvent
    {
-      return irq_type::pending_events()[0];
+      return IrqType::pending_events()[0];
    }
 
    /**
@@ -573,7 +573,7 @@ public:
     */
    static auto acknowledge_irq(GpioIrqEvent events = GpioIrqEvent::edge_any) noexcept -> void
    {
-      irq_type::acknowledge(events);
+      IrqType::acknowledge(events);
    }
 
    /**
@@ -585,7 +585,7 @@ public:
     *
     * @param events The events to force.
     */
-   static auto force_irq(GpioIrqEvent events) noexcept -> void { irq_type::force(events); }
+   static auto force_irq(GpioIrqEvent events) noexcept -> void { IrqType::force(events); }
 
    /**
     * @brief Stops forcing interrupt events for this pin on the calling core.
@@ -593,7 +593,7 @@ public:
     */
    static auto unforce_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
-      irq_type::unforce(events);
+      IrqType::unforce(events);
    }
 
 private:

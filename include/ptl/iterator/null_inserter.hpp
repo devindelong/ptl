@@ -14,7 +14,7 @@
 namespace ptl
 {
 
-struct null_output_iterator
+struct NullOutputIterator
 {
    using iterator_category = std::output_iterator_tag;
    using value_type = void;
@@ -26,26 +26,26 @@ struct null_output_iterator
     * @brief No-op.
     * @return *this
     */
-   constexpr auto operator*() noexcept -> null_output_iterator& { return *this; }
+   constexpr auto operator*() noexcept -> NullOutputIterator& { return *this; }
 
    /**
     * @brief No-op.
     * @return *this
     */
-   constexpr auto operator++() noexcept -> null_output_iterator& { return *this; }
+   constexpr auto operator++() noexcept -> NullOutputIterator& { return *this; }
 
    /**
     * @brief No-op.
     * @return *this
     */
-   constexpr auto operator++(int) noexcept -> null_output_iterator { return *this; }
+   constexpr auto operator++(int) noexcept -> NullOutputIterator { return *this; }
 
    /**
     * @brief No-op.
     * @return *this
     */
-   constexpr auto operator=(auto&&) noexcept -> null_output_iterator& { return *this; }
+   constexpr auto operator=(auto&&) noexcept -> NullOutputIterator& { return *this; }
 };
 
-inline constinit auto null_inserter = null_output_iterator{};
+inline constinit auto null_inserter = NullOutputIterator{};
 } // namespace ptl

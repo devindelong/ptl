@@ -448,7 +448,7 @@ auto Max17048<I2c>::VoltageResetID::to_int(VoltageResetID const& vreset) noexcep
    // The lowest byte is a unique identifer for the IC.
    auto id_byte = static_cast<std::byte>(vreset.id);
    // Create the RegisterValue (std::uint16_t) from the byte array.
-   return from_bytes<RegisterValue>(byte_array<2>{id_byte, voltage_byte});
+   return from_bytes<RegisterValue>(ByteArray<2>{id_byte, voltage_byte});
 }
 
 // --------------------------------------------------------------------------
@@ -527,7 +527,7 @@ auto Max17048<I2c>::reset() noexcept -> Expected<void>
 template <typename I2c>
 auto Max17048<I2c>::write_voltage_alerts(VoltageAlerts voltage_alerts) noexcept -> Expected<void>
 {
-   auto bytes = byte_array<2>{
+   auto bytes = ByteArray<2>{
       static_cast<std::byte>(voltage_alerts.max / 20u),
       static_cast<std::byte>(voltage_alerts.min / 20u)};
    return write_register_(voltage_alert_register, std::bit_cast<RegisterValue>(bytes));
@@ -606,7 +606,7 @@ auto Max17048<I2c>::read_register_(std::byte reg) noexcept -> Expected<RegisterV
 template <typename I2c>
 auto Max17048<I2c>::write_register_(std::byte reg, RegisterValue value) noexcept -> Expected<void>
 {
-   auto tx_buffer = byte_array<3>{reg};
+   auto tx_buffer = ByteArray<3>{reg};
    to_bytes(native_to_big(value), std::span{tx_buffer}.last<2>());
    return I2c::write_for(address, tx_buffer, transfer_timeout);
 }

@@ -55,11 +55,11 @@ class GpioGroup
 {
    // Mask type based on whether we are using the high and low registers or just the low
    // register.
-   using mask_type = std::conditional_t<has_high_gpio_register, std::uint64_t, std::uint32_t>;
+   using MaskType = std::conditional_t<has_high_gpio_register, std::uint64_t, std::uint32_t>;
 
 #if PTL_HAVE_GPIO_COPROCESSOR
    // Switch between high/low.
-   using gpio_coprocessor_type = std::conditional_t<
+   using GpioCoprocessorType = std::conditional_t<
       all_gpios_in_high_register<Gpios...>,
       GpioProcessor::High,
       std::conditional_t<
@@ -67,13 +67,13 @@ class GpioGroup
          GpioProcessor::Low,
          GpioProcessor::HighLow>>;
 
-   using coprocessor_value_type = gpio_coprocessor_type::value_type;
+   using CoprocessorValueType = GpioCoprocessorType::value_type;
 #endif
-   using pad_group_type = GpioPadGroup<Gpios...>;
-   using irq_type = GpioIrq<Gpios...>;
+   using PadGroupType = GpioPadGroup<Gpios...>;
+   using IrqType = GpioIrq<Gpios...>;
 
    // Mask of all the gpio indices bitwise or'ed together.
-   static constexpr auto gpio_mask_ = mask_type{bit_mask<mask_type>(Gpios...)};
+   static constexpr auto gpio_mask_ = MaskType{bit_mask<MaskType>(Gpios...)};
 
 public:
    // ------------------------------------------------------------------------------------
@@ -108,7 +108,7 @@ public:
     * @brief Gets the group's bit mask.
     * @return A mask where bit @e n is set for each GPIO @e n in the group.
     */
-   [[nodiscard]] static consteval auto mask() noexcept -> mask_type { return gpio_mask_; }
+   [[nodiscard]] static consteval auto mask() noexcept -> MaskType { return gpio_mask_; }
 
    /**
     * @brief Gets the number of GPIOs in the group.
@@ -153,7 +153,7 @@ public:
    static auto set_direction_output() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output_enable(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::set_output_enable(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_oe_set, sio_hw->gpio_hi_oe_set);
 #endif
@@ -165,7 +165,7 @@ public:
    static auto set_direction_input() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output_enable(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::clear_output_enable(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_oe_clr, sio_hw->gpio_hi_oe_clr);
 #endif
@@ -177,7 +177,7 @@ public:
    static auto toggle_direction() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output_enable(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::toggle_output_enable(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_oe_togl, sio_hw->gpio_hi_oe_togl);
 #endif
@@ -193,7 +193,7 @@ public:
    static auto output_high() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::set_output(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::set_output(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_set, sio_hw->gpio_hi_set);
 #endif
@@ -205,7 +205,7 @@ public:
    static auto output_low() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::clear_output(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::clear_output(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_clr, sio_hw->gpio_hi_clr);
 #endif
@@ -217,7 +217,7 @@ public:
    static auto toggle_output() noexcept -> void
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      gpio_coprocessor_type::toggle_output(to_coprocessor_(gpio_mask_));
+      GpioCoprocessorType::toggle_output(to_coprocessor_(gpio_mask_));
 #else
       write_registers_(sio_hw->gpio_togl, sio_hw->gpio_hi_togl);
 #endif
@@ -231,10 +231,10 @@ public:
     * @brief Reads the level on every pin as a word.
     * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
-   [[nodiscard]] static auto read_input_word() noexcept -> mask_type
+   [[nodiscard]] static auto read_input_word() noexcept -> MaskType
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      return from_coprocessor_(gpio_coprocessor_type::read_input());
+      return from_coprocessor_(GpioCoprocessorType::read_input());
 #else
       return read_registers_(sio_hw->gpio_in, sio_hw->gpio_hi_in);
 #endif
@@ -244,10 +244,10 @@ public:
     * @brief Reads the output level SIO is set to drive on every pin, as a word.
     * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
-   [[nodiscard]] static auto read_output_word() noexcept -> mask_type
+   [[nodiscard]] static auto read_output_word() noexcept -> MaskType
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      return from_coprocessor_(gpio_coprocessor_type::read_output());
+      return from_coprocessor_(GpioCoprocessorType::read_output());
 #else
       return read_registers_(sio_hw->gpio_out, sio_hw->gpio_hi_out);
 #endif
@@ -257,10 +257,10 @@ public:
     * @brief Reads every pin's direction as a word. A set bit means output.
     * @return A mask where bit @e n holds GPIO @e n. Bits for other GPIOs are 0.
     */
-   [[nodiscard]] static auto read_direction_word() noexcept -> mask_type
+   [[nodiscard]] static auto read_direction_word() noexcept -> MaskType
    {
 #if PTL_HAVE_GPIO_COPROCESSOR
-      return from_coprocessor_(gpio_coprocessor_type::read_output_enable());
+      return from_coprocessor_(GpioCoprocessorType::read_output_enable());
 #else
       return read_registers_(sio_hw->gpio_oe, sio_hw->gpio_hi_oe);
 #endif
@@ -312,7 +312,7 @@ public:
     * @param pull The pull configuration.
     * @see GpioPad::set_pull
     */
-   static auto set_pull(GpioPull pull) noexcept -> void { pad_group_type::set_pull(pull); }
+   static auto set_pull(GpioPull pull) noexcept -> void { PadGroupType::set_pull(pull); }
 
    /**
     * @brief Gets the pull resistor configuration of every pad.
@@ -320,7 +320,7 @@ public:
     */
    [[nodiscard]] static auto get_pull() noexcept -> std::array<GpioPull, size()>
    {
-      return pad_group_type::get_pull();
+      return PadGroupType::get_pull();
    }
 
    /**
@@ -329,7 +329,7 @@ public:
     */
    [[nodiscard]] static auto is_pulled_up() noexcept -> std::array<bool, size()>
    {
-      return pad_group_type::is_pulled_up();
+      return PadGroupType::is_pulled_up();
    }
 
    /**
@@ -338,7 +338,7 @@ public:
     */
    [[nodiscard]] static auto is_pulled_down() noexcept -> std::array<bool, size()>
    {
-      return pad_group_type::is_pulled_down();
+      return PadGroupType::is_pulled_down();
    }
 
    /**
@@ -347,7 +347,7 @@ public:
     */
    static auto enable_input_hysteresis() noexcept -> void
    {
-      pad_group_type::enable_input_hysteresis();
+      PadGroupType::enable_input_hysteresis();
    }
 
    /**
@@ -355,7 +355,7 @@ public:
     */
    static auto disable_input_hysteresis() noexcept -> void
    {
-      pad_group_type::disable_input_hysteresis();
+      PadGroupType::disable_input_hysteresis();
    }
 
    /**
@@ -364,7 +364,7 @@ public:
     */
    [[nodiscard]] static auto input_hysteresis_enabled() noexcept -> std::array<bool, size()>
    {
-      return pad_group_type::input_hysteresis_enabled();
+      return PadGroupType::input_hysteresis_enabled();
    }
 
    /**
@@ -374,7 +374,7 @@ public:
     */
    static auto set_slew_rate(GpioSlewRate slew) noexcept -> void
    {
-      pad_group_type::set_slew_rate(slew);
+      PadGroupType::set_slew_rate(slew);
    }
 
    /**
@@ -383,7 +383,7 @@ public:
     */
    [[nodiscard]] static auto get_slew_rate() noexcept -> std::array<GpioSlewRate, size()>
    {
-      return pad_group_type::get_slew_rate();
+      return PadGroupType::get_slew_rate();
    }
 
    /**
@@ -393,7 +393,7 @@ public:
     */
    static auto set_drive_strength(GpioDriveStrength drive) noexcept -> void
    {
-      pad_group_type::set_drive_strength(drive);
+      PadGroupType::set_drive_strength(drive);
    }
 
    /**
@@ -402,7 +402,7 @@ public:
     */
    [[nodiscard]] static auto get_drive_strength() noexcept -> std::array<GpioDriveStrength, size()>
    {
-      return pad_group_type::get_drive_strength();
+      return PadGroupType::get_drive_strength();
    }
 
    // ------------------------------------------------------------------------------------
@@ -422,13 +422,13 @@ public:
    static auto set_irq_callback(GpioIrqCallback callback, void* context = nullptr) noexcept
       -> void
    {
-      irq_type::set_callback(callback, context);
+      IrqType::set_callback(callback, context);
    }
 
    /**
     * @brief Removes the interrupt callback from every pin in the group.
     */
-   static auto clear_irq_callback() noexcept -> void { irq_type::clear_callback(); }
+   static auto clear_irq_callback() noexcept -> void { IrqType::clear_callback(); }
 
    /**
     * @brief Enables interrupt events for every pin on the calling core.
@@ -439,7 +439,7 @@ public:
     * @param events The events to enable. Events that are already enabled stay enabled.
     * @see BasicGpio::enable_irq
     */
-   static auto enable_irq(GpioIrqEvent events) noexcept -> void { irq_type::enable(events); }
+   static auto enable_irq(GpioIrqEvent events) noexcept -> void { IrqType::enable(events); }
 
    /**
     * @brief Disables interrupt events for every pin on the calling core.
@@ -447,7 +447,7 @@ public:
     */
    static auto disable_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
-      irq_type::disable(events);
+      IrqType::disable(events);
    }
 
    /**
@@ -456,7 +456,7 @@ public:
     */
    [[nodiscard]] static auto irq_enabled_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
-      return irq_type::enabled_events();
+      return IrqType::enabled_events();
    }
 
    /**
@@ -465,7 +465,7 @@ public:
     */
    [[nodiscard]] static auto pending_irq_events() noexcept -> std::array<GpioIrqEvent, size()>
    {
-      return irq_type::pending_events();
+      return IrqType::pending_events();
    }
 
    /**
@@ -474,7 +474,7 @@ public:
     */
    static auto acknowledge_irq(GpioIrqEvent events = GpioIrqEvent::edge_any) noexcept -> void
    {
-      irq_type::acknowledge(events);
+      IrqType::acknowledge(events);
    }
 
    /**
@@ -485,7 +485,7 @@ public:
     *
     * @param events The events to force.
     */
-   static auto force_irq(GpioIrqEvent events) noexcept -> void { irq_type::force(events); }
+   static auto force_irq(GpioIrqEvent events) noexcept -> void { IrqType::force(events); }
 
    /**
     * @brief Stops forcing interrupt events for every pin on the calling core.
@@ -493,51 +493,51 @@ public:
     */
    static auto unforce_irq(GpioIrqEvent events = GpioIrqEvent::all) noexcept -> void
    {
-      irq_type::unforce(events);
+      IrqType::unforce(events);
    }
 
 private:
 #if PTL_HAVE_GPIO_COPROCESSOR
-   [[nodiscard]] static constexpr auto to_coprocessor_(mask_type value) noexcept
-      -> coprocessor_value_type
+   [[nodiscard]] static constexpr auto to_coprocessor_(MaskType value) noexcept
+      -> CoprocessorValueType
    {
       if constexpr (all_gpios_in_high_register<Gpios...>)
       {
-         return shr(static_cast<coprocessor_value_type>(value), gpio_register_bits);
+         return shr(static_cast<CoprocessorValueType>(value), gpio_register_bits);
       }
       else
       {
-         return static_cast<coprocessor_value_type>(value);
+         return static_cast<CoprocessorValueType>(value);
       }
    }
 
    // coprocessor result -> group mask, keeping only the group's bits (matches read_registers_)
-   [[nodiscard]] static constexpr auto from_coprocessor_(coprocessor_value_type value) noexcept
-      -> mask_type
+   [[nodiscard]] static constexpr auto from_coprocessor_(CoprocessorValueType value) noexcept
+      -> MaskType
    {
       if constexpr (all_gpios_in_high_register<Gpios...>)
       {
-         return shl(static_cast<mask_type>(value), gpio_register_bits) & gpio_mask_;
+         return shl(static_cast<MaskType>(value), gpio_register_bits) & gpio_mask_;
       }
       else
       {
-         return static_cast<mask_type>(value) & gpio_mask_;
+         return static_cast<MaskType>(value) & gpio_mask_;
       }
    }
 #endif
 
    [[nodiscard]] static auto read_registers_(io_ro_32& low_reg, io_ro_32& high_reg) noexcept
-      -> mask_type
+      -> MaskType
    {
-      auto result = mask_type{};
+      auto result = MaskType{};
       if constexpr (any_gpio_in_low_register<Gpios...>)
       {
-         result = static_cast<mask_type>(low_reg);
+         result = static_cast<MaskType>(low_reg);
       }
 
       if constexpr (any_gpio_in_high_register<Gpios...>)
       {
-         result |= shl(static_cast<mask_type>(high_reg), gpio_register_bits);
+         result |= shl(static_cast<MaskType>(high_reg), gpio_register_bits);
       }
       return result & gpio_mask_;
    }
@@ -569,7 +569,7 @@ private:
       GpioPad<Index>::remove_isolation();
    }
 
-   [[nodiscard]] static constexpr auto gather_(mask_type register_value) noexcept
+   [[nodiscard]] static constexpr auto gather_(MaskType register_value) noexcept
       -> std::array<bool, size()>
    {
       return {static_cast<bool>(bits_at(register_value, Gpios))...};

@@ -32,7 +32,7 @@ concept integral_or_enum = std::integral<T> or std::is_enum_v<T>;
  * @brief Alias for a std::array of std::byte with size N.
  */
 template <std::size_t N>
-using byte_array = std::array<std::byte, N>;
+using ByteArray = std::array<std::byte, N>;
 
 /**
  * @brief Cast a signed integral to an unsigned integral of the same width.
@@ -69,7 +69,7 @@ template <typename T>
 {
    return [&]<std::size_t... I>(std::index_sequence<I...>)
    {
-      return std::bit_cast<T>(byte_array<sizeof(T)>{bytes[I]...});
+      return std::bit_cast<T>(ByteArray<sizeof(T)>{bytes[I]...});
    }(std::make_index_sequence<sizeof(T)>{});
 }
 
@@ -91,7 +91,7 @@ constexpr auto to_bytes(T const& value, std::span<std::byte, sizeof(T)> out) noe
 {
    [&]<std::size_t... I>(std::index_sequence<I...>)
    {
-      const auto array = std::bit_cast<byte_array<sizeof(T)>>(value);
+      const auto array = std::bit_cast<ByteArray<sizeof(T)>>(value);
       ((out[I] = array[I]), ...);
    }(std::make_index_sequence<sizeof(T)>{});
 }
@@ -106,10 +106,10 @@ constexpr auto to_bytes(T const& value, std::span<std::byte, sizeof(T)> out) noe
  * @return The byte array representation of the object.
  */
 template <typename T>
-[[nodiscard]] constexpr auto to_bytes(T const& value) noexcept -> byte_array<sizeof(T)>
+[[nodiscard]] constexpr auto to_bytes(T const& value) noexcept -> ByteArray<sizeof(T)>
    requires std::is_trivially_copyable_v<T>
 {
-   return std::bit_cast<byte_array<sizeof(T)>>(value);
+   return std::bit_cast<ByteArray<sizeof(T)>>(value);
 }
 
 /**
@@ -270,7 +270,7 @@ template <integral_or_enum T>
 {
    assert((... && (indices < sizeof(T))));
 
-   auto bytes = byte_array<sizeof(T)>{};
+   auto bytes = ByteArray<sizeof(T)>{};
    ((bytes[indices] = std::byte{0xFF}), ...);
    return std::bit_cast<T>(bytes);
 }

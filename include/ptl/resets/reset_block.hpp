@@ -135,15 +135,15 @@ concept all_valid_reset_blocks = (... and valid_reset_block<Blocks>);
  * @tparam Index The SPI instance number.
  */
 template <std::size_t Index>
-struct spi_reset_block;
+struct SpiResetBlock;
 
 template <>
-struct spi_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
+struct SpiResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
 {
 };
 
 template <>
-struct spi_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
+struct SpiResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
 {
 };
 
@@ -152,7 +152,7 @@ struct spi_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
  * @tparam Index The SPI instance number.
  */
 template <std::size_t Index>
-inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
+inline constexpr auto SpiResetBlock_v = SpiResetBlock<Index>::value;
 
 /**
  * @brief Gets the RESETS block bit of an I2C instance.
@@ -162,15 +162,15 @@ inline constexpr auto spi_reset_block_v = spi_reset_block<Index>::value;
  * @tparam Index The I2C instance number.
  */
 template <std::size_t Index>
-struct i2c_reset_block;
+struct I2cResetBlock;
 
 template <>
-struct i2c_reset_block<0> : std::integral_constant<ResetBlock, ResetBlock::i2c0>
+struct I2cResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::i2c0>
 {
 };
 
 template <>
-struct i2c_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
+struct I2cResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
 {
 };
 
@@ -179,6 +179,6 @@ struct i2c_reset_block<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
  * @tparam Index The I2C instance number.
  */
 template <std::size_t Index>
-inline constexpr auto i2c_reset_block_v = i2c_reset_block<Index>::value;
+inline constexpr auto I2cResetBlock_v = I2cResetBlock<Index>::value;
 
 } // namespace ptl

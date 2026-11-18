@@ -47,7 +47,7 @@ namespace ptl
 template <std::size_t... Gpios>
 class ScopedGpio
 {
-   using gpio_group_type = GpioGroup<Gpios...>;
+   using GpioGroupType = GpioGroup<Gpios...>;
 
 public:
    /**
@@ -56,12 +56,12 @@ public:
     * Marked [[nodiscard]] so that a discarded temporary, such as <tt>ScopedGpio<15>{};</tt>,
     * gives a warning: it would toggle the pins and immediately toggle them back.
     */
-   [[nodiscard]] explicit ScopedGpio() { gpio_group_type::toggle_output(); }
+   [[nodiscard]] explicit ScopedGpio() { GpioGroupType::toggle_output(); }
 
    /**
     * @brief Toggles the output level of every pin in the group back.
     */
-   ~ScopedGpio() noexcept { gpio_group_type::toggle_output(); }
+   ~ScopedGpio() noexcept { GpioGroupType::toggle_output(); }
 
    // Disable copy and move constructors.
    ScopedGpio(const ScopedGpio&) = delete;

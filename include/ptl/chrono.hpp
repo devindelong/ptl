@@ -59,12 +59,12 @@ concept chrono_time_point = detail::chrono_time_point_impl<std::remove_cvref_t<T
 template <typename T>
 concept chrono_duration = detail::chrono_duration_impl<std::remove_cvref_t<T>>;
 
-struct absolute_clock
+struct AbsoluteClock
 {
    using rep = uint64_t;
    using period = std::micro;
    using duration = std::chrono::duration<rep, period>;
-   using time_point = std::chrono::time_point<absolute_clock>;
+   using time_point = std::chrono::time_point<AbsoluteClock>;
 
    static constexpr bool is_steady = true;
 

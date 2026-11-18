@@ -109,15 +109,15 @@ concept valid_spi_index = std::cmp_less(Index, system::num_spis);
  * @tparam Index The SPI instance number.
  */
 template <std::size_t Index>
-struct spi_hardware_address;
+struct SpiHardwareAddress;
 
 template <>
-struct spi_hardware_address<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
+struct SpiHardwareAddress<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
 {
 };
 
 template <>
-struct spi_hardware_address<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
+struct SpiHardwareAddress<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
 {
 };
 
@@ -126,7 +126,7 @@ struct spi_hardware_address<1> : std::integral_constant<std::uintptr_t, SPI1_BAS
  * @tparam Index The SPI instance number.
  */
 template <std::size_t Index>
-inline constexpr auto spi_hardware_address_v = spi_hardware_address<Index>::value;
+inline constexpr auto SpiHardwareAddress_v = SpiHardwareAddress<Index>::value;
 
 /**
  * @brief A C++ interface to the SPI hardware module.
@@ -142,13 +142,13 @@ inline constexpr auto spi_hardware_address_v = spi_hardware_address<Index>::valu
  */
 template <std::size_t Index>
    requires valid_spi_index<Index>
-class Spi : public BasicSpi<spi_hardware_address_v<Index>>
+class Spi : public BasicSpi<SpiHardwareAddress_v<Index>>
 {
    // The register-level SPI interface this controller builds on.
-   using basic_spi_type = BasicSpi<spi_hardware_address_v<Index>>;
+   using BasicSpiType = BasicSpi<SpiHardwareAddress_v<Index>>;
 
    // The RESETS block bit for this SPI instance.
-   using resets_type = SpiReset<Index>;
+   using ResetsType = SpiReset<Index>;
 
 public:
    /**
@@ -157,9 +157,9 @@ public:
     */
    static auto init(SpiConfig const& config = {}) -> void
    {
-      resets_type::restart();
+      ResetsType::restart();
       configure(config);
-      basic_spi_type::enable_dma();
+      BasicSpiType::enable_dma();
    }
 
    /**
@@ -168,8 +168,8 @@ public:
    static auto configure(SpiConfig const& config) -> void
    {
       set_baudrate(config.baudrate_hz);
-      basic_spi_type::set_clock(config.cpol, config.cpha);
-      basic_spi_type::set_data_bits(config.data_bits);
+      BasicSpiType::set_clock(config.cpol, config.cpha);
+      BasicSpiType::set_data_bits(config.data_bits);
    }
 
    /**
@@ -177,9 +177,9 @@ public:
     */
    static auto clear() noexcept -> void
    {
-      basic_spi_type::disable();
-      basic_spi_type::disable_dma();
-      resets_type::hold();
+      BasicSpiType::disable();
+      BasicSpiType::disable_dma();
+      ResetsType::hold();
    }
 
    /**
@@ -188,7 +188,7 @@ public:
     */
    [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
-      return basic_spi_type::baudrate(clock_get_hz(clk_peri));
+      return BasicSpiType::baudrate(clock_get_hz(clk_peri));
    }
 
    /**
@@ -200,7 +200,7 @@ public:
     */
    static auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      return basic_spi_type::set_baudrate(baudrate, clock_get_hz(clk_peri));
+      return BasicSpiType::set_baudrate(baudrate, clock_get_hz(clk_peri));
    }
 };
 
