@@ -28,7 +28,7 @@ namespace ptl::devices::i2c
 /**
  * @brief A class for interfacing with a MAX17048 battery monitor IC over i2c.
  *
- * @tparam I2c The I2C controller the IC is connected to, such as ptl::I2cController<0>. It must
+ * @tparam I2c The I2C controller the IC is connected to, such as ptl::I2c<0>. It must
  * already be initialized.
  */
 template <typename I2c>

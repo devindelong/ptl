@@ -27,7 +27,7 @@ namespace ptl::devices::i2c
 /**
  * @brief Represents an SHT45 temperature and humidity sensor from Sensirion.
  *
- * @tparam I2c The I2C controller the sensor is connected to, such as ptl::I2cController<0>. It
+ * @tparam I2c The I2C controller the sensor is connected to, such as ptl::I2c<0>. It
  * must already be initialized.
  */
 template <typename I2c>

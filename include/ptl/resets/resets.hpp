@@ -189,4 +189,13 @@ using SpiReset = Resets<SpiResetBlock_v<Index>>;
 template <std::size_t Index>
 using I2cReset = Resets<I2cResetBlock_v<Index>>;
 
+template <std::size_t Index>
+using PioReset = Resets<PioResetBlock_v<Index>>;
+
+template <std::size_t Index>
+using UartReset = Resets<UartResetBlock_v<Index>>;
+
+template <std::size_t Index>
+using TimerReset = Resets<TimerResetBlock_v<Index>>;
+
 } // namespace ptl

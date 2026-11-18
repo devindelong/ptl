@@ -33,7 +33,7 @@
 #include "ptl/gpio/gpio_function.hpp"
 #include "ptl/gpio/gpio_group.hpp"
 #include "ptl/gpio/gpio_pad.hpp"
-#include "ptl/i2c/i2c_controller.hpp"
+#include "ptl/i2c/i2c.hpp"
 #include "ptl/i2c/i2c_error.hpp"
 #include "ptl/i2c/i2c_timing.hpp"
 
@@ -50,7 +50,7 @@
 namespace
 {
 
-using I2c = ptl::I2cController<PICO_DEFAULT_I2C>;
+using I2c = ptl::I2c<PICO_DEFAULT_I2C>;
 using I2cPins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
 using Sda = ptl::Gpio<PICO_DEFAULT_I2C_SDA_PIN>;
 using Scl = ptl::Gpio<PICO_DEFAULT_I2C_SCL_PIN>;

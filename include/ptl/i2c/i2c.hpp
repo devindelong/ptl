@@ -69,7 +69,7 @@ concept valid_i2c_index = std::cmp_less(Index, system::num_i2cs);
 
 template <std::size_t Index>
    requires valid_i2c_index<Index>
-class I2cController : public BasicI2c<I2cHardwareAddress_v<Index>>
+class I2c : public BasicI2c<I2cHardwareAddress_v<Index>>
 {
    // The register-level I2C interface this controller builds on.
    using Base = BasicI2c<I2cHardwareAddress_v<Index>>;

@@ -10,13 +10,13 @@
 #include "ptl/devices/i2c/max17048.hpp"
 #include "ptl/gpio.hpp"
 #include "ptl/gpio/gpio_function.hpp"
-#include "ptl/i2c/i2c_controller.hpp"
+#include "ptl/i2c/i2c.hpp"
 
 #include <pico/stdlib.h>
 
 constexpr auto TIME_DELAY_MS = 1000;
 
-using I2c = ptl::I2cController<PICO_DEFAULT_I2C>;
+using I2c = ptl::I2c<PICO_DEFAULT_I2C>;
 using Max17048 = ptl::devices::i2c::Max17048<I2c>;
 
 constinit auto I2C_SDA_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};

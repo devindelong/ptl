@@ -12,7 +12,9 @@
 
 #include <hardware/structs/resets.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 namespace ptl
@@ -180,5 +182,104 @@ struct I2cResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
  */
 template <std::size_t Index>
 inline constexpr auto I2cResetBlock_v = I2cResetBlock<Index>::value;
+
+/**
+ * @brief Gets the RESETS block bit of a PIO instance.
+ *
+ * PIO0 and PIO1 are specialized on every chip, and PIO2 on RP2350, so any other index fails to
+ * compile.
+ *
+ * @tparam Index The PIO instance number.
+ */
+template <std::size_t Index>
+struct PioResetBlock;
+
+template <>
+struct PioResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::pio0>
+{
+};
+
+template <>
+struct PioResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::pio1>
+{
+};
+
+#if PICO_RP2350
+template <>
+struct PioResetBlock<2> : std::integral_constant<ResetBlock, ResetBlock::pio2>
+{
+};
+#endif // PICO_RP2350
+
+/**
+ * @brief The RESETS block bit of a PIO instance.
+ * @tparam Index The PIO instance number.
+ */
+template <std::size_t Index>
+inline constexpr auto PioResetBlock_v = PioResetBlock<Index>::value;
+
+/**
+ * @brief Gets the RESETS block bit of a UART instance.
+ *
+ * Only UART0 and UART1 are specialized, so any other index fails to compile.
+ *
+ * @tparam Index The UART instance number.
+ */
+template <std::size_t Index>
+struct UartResetBlock;
+
+template <>
+struct UartResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::uart0>
+{
+};
+
+template <>
+struct UartResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::uart1>
+{
+};
+
+/**
+ * @brief The RESETS block bit of a UART instance.
+ * @tparam Index The UART instance number.
+ */
+template <std::size_t Index>
+inline constexpr auto UartResetBlock_v = UartResetBlock<Index>::value;
+
+/**
+ * @brief Gets the RESETS block bit of a timer instance.
+ *
+ * RP2040 has a single timer, specialized as index 0. RP2350 has TIMER0 and TIMER1. Any other
+ * index fails to compile.
+ *
+ * @tparam Index The timer instance number.
+ */
+template <std::size_t Index>
+struct TimerResetBlock;
+
+#if PICO_RP2040
+template <>
+struct TimerResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::timer>
+{
+};
+#endif // PICO_RP2040
+
+#if PICO_RP2350
+template <>
+struct TimerResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::timer0>
+{
+};
+
+template <>
+struct TimerResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::timer1>
+{
+};
+#endif // PICO_RP2350
+
+/**
+ * @brief The RESETS block bit of a timer instance.
+ * @tparam Index The timer instance number.
+ */
+template <std::size_t Index>
+inline constexpr auto TimerResetBlock_v = TimerResetBlock<Index>::value;
 
 } // namespace ptl
