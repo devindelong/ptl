@@ -190,7 +190,8 @@ class Max17048
     * 6 minutes, and leaves it when the cell voltage differs from its estimated open-circuit
     * voltage by more than active_voltage_mv at any ADC sample.
     *
-    * The default thresholds are hibernate_rate = 9.984%/hr, active_voltage_mv = 60mV.
+    * The power-on default (HIBRT = 0x8030) is hibernate_rate = 26.624%/hr, active_voltage_mv =
+    * 60mV.
     */
    struct HibernateThresholds
    {
@@ -720,7 +721,8 @@ auto Max17048<I2c>::clear_alerts() noexcept -> Expected<void>
 template <typename I2c>
 auto Max17048<I2c>::set_voltage_reset_alert(bool enable) noexcept -> Expected<void>
 {
-   // Leave the flag bits alone. Writing 1 to them does not set them, but writing 0 clears them.
+   // Leave the flag bits alone: modify_register_ writes them back with the values it just read,
+   // so only EnVR changes.
    return enable ? modify_register_(status_register, 0, status_enable_voltage_reset_alert)
                  : modify_register_(status_register, status_enable_voltage_reset_alert, 0);
 }

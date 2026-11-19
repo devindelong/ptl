@@ -50,7 +50,7 @@ void configure(Max17048& battery_monitor)
    check("set_voltage_reset_alert", battery_monitor.set_voltage_reset_alert(true));
    // Use the default hibernate thresholds.
    constexpr auto hibernate = Max17048::HibernateThresholds{
-      .hibernate_rate = 9.984f, .active_voltage_mv = 60};
+      .hibernate_rate = 26.624f, .active_voltage_mv = 60};
    check("write_hibernate_thresholds", battery_monitor.write_hibernate_thresholds(hibernate));
    // Default battery model at 20°C. Update this as the temperature changes for best accuracy.
    check("write_rcomp", battery_monitor.write_rcomp(0x97));
