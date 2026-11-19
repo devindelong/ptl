@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "ptl/i2c/i2c_enums.hpp"
 #include "ptl/register/atomic.hpp"
 
 #include <hardware/structs/i2c.h>
@@ -20,15 +21,6 @@
 
 namespace ptl
 {
-
-/**
- * @brief The role an I2C block plays on the bus.
- */
-enum class I2cMode : std::uint8_t
-{
-   controller, ///< Master
-   peripheral  ///< Slave
-};
 
 /**
  * @brief Register-level interface to an I2C (DW_apb_i2c) block.

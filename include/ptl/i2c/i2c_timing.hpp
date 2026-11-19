@@ -8,6 +8,8 @@
  */
 #pragma once
 
+#include "ptl/i2c/i2c_enums.hpp"
+
 #include <hardware/structs/i2c.h>
 
 #include <algorithm>
@@ -19,16 +21,6 @@
 
 namespace ptl
 {
-
-/**
- * @brief The I2C bus speeds. Each value is the fastest SCL frequency of that speed, in Hz.
- */
-enum class I2cSpeed : std::uint32_t
-{
-   standard = 100'000,
-   fast = 400'000,
-   fast_plus = 1'000'000,
-};
 
 namespace i2c_timing
 {

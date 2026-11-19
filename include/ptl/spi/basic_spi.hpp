@@ -11,6 +11,7 @@
 
 #include "ptl/iterator/null_inserter.hpp"
 #include "ptl/register/atomic.hpp"
+#include "ptl/spi/spi_enums.hpp"
 
 #include <hardware/structs/spi.h>
 
@@ -40,30 +41,6 @@ concept spi_data_frame =
  */
 template <typename R>
 concept spi_data_range = std::ranges::range<R> && spi_data_frame<std::ranges::range_value_t<R>>;
-
-/**
- * @brief High/low idle state of the clock.
- */
-enum class SpiClockPolarity : std::uint8_t
-{
-   idle_low = 0,
-   idle_high = 1,
-};
-
-/**
- * @brief Capture data on first or second clock edge.
- */
-enum class SpiClockPhase : std::uint8_t
-{
-   first_edge = 0,
-   second_edge = 1,
-};
-
-enum class SpiMode : std::uint8_t
-{
-   controller, // Master
-   peripheral  // Slave
-};
 
 /**
  * @brief Register-level interface to an SPI (PL022) block.

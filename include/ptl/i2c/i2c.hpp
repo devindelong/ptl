@@ -11,6 +11,7 @@
 #include "ptl/bit.hpp"
 #include "ptl/chrono.hpp"
 #include "ptl/i2c/basic_i2c.hpp"
+#include "ptl/i2c/i2c_enums.hpp"
 #include "ptl/i2c/i2c_error.hpp"
 #include "ptl/i2c/i2c_timing.hpp"
 #include "ptl/register/atomic.hpp"
@@ -35,24 +36,6 @@
 
 namespace ptl
 {
-
-/**
- * @brief How a controller transfer begins.
- */
-enum class I2cBegin : bool
-{
-   start,  ///< Send a START, addressing a new device
-   restart ///< Send a repeated START, continuing a held transfer to the same device
-};
-
-/**
- * @brief How a controller transfer ends.
- */
-enum class I2cEnd : bool
-{
-   stop, ///< Send a STOP and release the bus
-   hold  ///< Keep the bus for a repeated START
-};
 
 /**
  * @brief Gets the register block base address of an I2C instance.

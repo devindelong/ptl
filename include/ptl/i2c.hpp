@@ -11,5 +11,6 @@
 
 #include "ptl/i2c/basic_i2c.hpp"
 #include "ptl/i2c/i2c.hpp"
+#include "ptl/i2c/i2c_enums.hpp"
 #include "ptl/i2c/i2c_error.hpp"
 #include "ptl/i2c/i2c_timing.hpp"
