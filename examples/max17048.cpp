@@ -63,7 +63,7 @@ int main()
    stdio_init_all();
    init_pins();
 
-   if (not I2c::init(ptl::I2cMode::fast))
+   if (not I2c::init(ptl::I2cSpeed::fast))
    {
       while (true)
       {

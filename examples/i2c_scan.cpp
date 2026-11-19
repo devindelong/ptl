@@ -183,7 +183,7 @@ int main()
    I2cPins::set_function(ptl::GpioFunction::i2c);
    I2cPins::set_pull(ptl::GpioPull::up);
 
-   if (const auto baudrate = I2c::init(ptl::I2cMode::standard); not baudrate)
+   if (const auto baudrate = I2c::init(ptl::I2cSpeed::standard); not baudrate)
    {
       while (true)
       {

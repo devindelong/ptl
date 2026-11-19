@@ -90,10 +90,19 @@ public:
       return *reinterpret_cast<spi_hw_t*>(Address);
    }
 
-   [[nodiscard]] static auto address() noexcept -> std::uint32_t { return Address; }
+   /**
+    * @brief Gets the base address of the SPI register block.
+    * @return The base address.
+    */
+   [[nodiscard]] static consteval auto hardware_address() noexcept -> std::uint32_t
+   {
+      return Address;
+   }
 
    /**
     * @brief Configures the SPI mode (master/controller, slave/peripheral)
+    *
+    * The module must be disabled; the hardware only allows MS to change while SSE is 0.
     */
    static auto set_mode(SpiMode mode) noexcept -> void
    {
@@ -106,6 +115,15 @@ public:
       }
 
       std::unreachable();
+   }
+
+   /**
+    * @brief Gets the SPI mode (master/controller, slave/peripheral).
+    * @return SpiMode::peripheral if the MS bit is set, otherwise SpiMode::controller.
+    */
+   [[nodiscard]] static auto mode() noexcept -> SpiMode
+   {
+      return (hw().cr1 & SPI_SSPCR1_MS_BITS) ? SpiMode::peripheral : SpiMode::controller;
    }
 
    /**
@@ -148,6 +166,16 @@ public:
    }
 
    /**
+    * @brief Checks whether RX and TX DMA are enabled.
+    * @return True if both the TXDMAE and RXDMAE bits are set.
+    */
+   [[nodiscard]] static auto dma_enabled() noexcept -> bool
+   {
+      constexpr auto mask = SPI_SSPDMACR_TXDMAE_BITS | SPI_SSPDMACR_RXDMAE_BITS;
+      return (hw().dmacr & mask) == mask;
+   }
+
+   /**
     * @brief Enables loopback mode.
     * @detail Loopback mode connects the utput of transmit serial shifter to input of receive serial
     * shifter internally.
@@ -168,6 +196,47 @@ public:
    }
 
    /**
+    * @brief Checks whether loopback mode is enabled.
+    * @return True if the LBM (loopback mode) bit is set.
+    */
+   [[nodiscard]] static auto loopback_enabled() noexcept -> bool
+   {
+      return static_cast<bool>(hw().cr1 & SPI_SSPCR1_LBM_BITS);
+   }
+
+   /**
+    * @brief Lets the module drive its data output (TX) line in peripheral mode.
+    *
+    * Clears the SOD (slave-mode output disable) bit. This is the reset state. Has no effect in
+    * controller mode.
+    */
+   static auto enable_output() noexcept -> void
+   {
+      atomic_register_clear(hw().cr1, SPI_SSPCR1_SOD_BITS);
+   }
+
+   /**
+    * @brief Stops the module from driving its data output (TX) line in peripheral mode.
+    *
+    * Sets the SOD (slave-mode output disable) bit. Use this when several peripherals share one
+    * data line back to the controller, so only the one being addressed drives it. Has no effect
+    * in controller mode.
+    */
+   static auto disable_output() noexcept -> void
+   {
+      atomic_register_set(hw().cr1, SPI_SSPCR1_SOD_BITS);
+   }
+
+   /**
+    * @brief Checks whether the module may drive its data output (TX) line in peripheral mode.
+    * @return True if the SOD (slave-mode output disable) bit is clear.
+    */
+   [[nodiscard]] static auto output_enabled() noexcept -> bool
+   {
+      return not static_cast<bool>(hw().cr1 & SPI_SSPCR1_SOD_BITS);
+   }
+
+   /**
     * @brief Sets the data bits format.
     * @details This must be in the range [4, 16].
     * @param num_bits The number of bits per data frame.
@@ -176,6 +245,21 @@ public:
    {
       assert(num_bits >= 4 && num_bits <= 16);
       write_register_masked(hw().cr0, num_bits - 1, SPI_SSPCR0_DSS_BITS);
+   }
+
+   /**
+    * @brief Gets the data bits format.
+    *
+    * Returns 1 after reset, before set_data_bits() is called: DSS resets to a reserved value, so no
+    * frame size is configured yet.
+    *
+    * @return The number of bits per data frame, in the range [4, 16] once configured.
+    */
+   [[nodiscard]] static auto data_bits() noexcept -> std::uint8_t
+   {
+      // DSS holds the number of bits minus one.
+      const auto dss = (hw().cr0 & SPI_SSPCR0_DSS_BITS) >> SPI_SSPCR0_DSS_LSB;
+      return static_cast<std::uint8_t>(dss + 1);
    }
 
    /**
@@ -189,6 +273,26 @@ public:
       auto cpha_val = std::to_underlying(cpha) << SPI_SSPCR0_SPH_LSB;
       write_register_masked(
          hw().cr0, cpol_val | cpha_val, SPI_SSPCR0_SPO_BITS | SPI_SSPCR0_SPH_BITS);
+   }
+
+   /**
+    * @brief Gets the clock polarity.
+    * @return SpiClockPolarity::idle_high if the SPO bit is set, otherwise idle_low.
+    */
+   [[nodiscard]] static auto clock_polarity() noexcept -> SpiClockPolarity
+   {
+      return (hw().cr0 & SPI_SSPCR0_SPO_BITS) ? SpiClockPolarity::idle_high
+                                              : SpiClockPolarity::idle_low;
+   }
+
+   /**
+    * @brief Gets the clock phase.
+    * @return SpiClockPhase::second_edge if the SPH bit is set, otherwise first_edge.
+    */
+   [[nodiscard]] static auto clock_phase() noexcept -> SpiClockPhase
+   {
+      return (hw().cr0 & SPI_SSPCR0_SPH_BITS) ? SpiClockPhase::second_edge
+                                              : SpiClockPhase::first_edge;
    }
 
    /**

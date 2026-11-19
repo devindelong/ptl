@@ -12,6 +12,7 @@
 
 #include <hardware/structs/i2c.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,12 +22,21 @@ namespace ptl
 {
 
 /**
+ * @brief The role an I2C block plays on the bus.
+ */
+enum class I2cMode : std::uint8_t
+{
+   controller, ///< Master
+   peripheral  ///< Slave
+};
+
+/**
  * @brief Register-level interface to an I2C (DW_apb_i2c) block.
  *
- * All members are static. This holds the pieces shared by controller and target modes, and touches
- * only the I2C registers; it does no transfers itself. Anything controller-only, or that needs
- * another block such as RESETS, the clocks or the timer, belongs in a derived class such as I2c.
- * RP2040 and RP2350 use the same I2C block.
+ * All members are static. This holds the pieces shared by controller and peripheral modes, and
+ * touches only the I2C registers; it does no transfers itself. Anything controller-only, or that
+ * needs another block such as RESETS, the clocks or the timer, belongs in a derived class such as
+ * I2c. RP2040 and RP2350 use the same I2C block.
  *
  * @tparam Address The base address of the I2C register block.
  */
@@ -70,6 +80,10 @@ public:
       return *reinterpret_cast<i2c_hw_t*>(Address);
    }
 
+   /**
+    * @brief Gets the base address of the I2C register block.
+    * @return The base address.
+    */
    [[nodiscard]] static consteval auto hardware_address() noexcept -> std::uint32_t
    {
       return Address;
@@ -158,6 +172,75 @@ public:
    }
 
    // ------------------------------------------------------------------------------------
+   // Control (IC_CON)
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief The IC_CON bits that controller and peripheral modes share.
+    *
+    * - Fast-mode speed. Its timing registers (FS_SCL_HCNT, FS_SCL_LCNT and FS_SPKLEN) are the ones
+    *   used for every rate, including standard mode and fast-mode plus.
+    * - TX_EMPTY_CTRL, so TX_EMPTY rises once the last byte has left the shift register rather than
+    *   as soon as the TX FIFO reaches its threshold.
+    */
+   static constexpr auto shared_control_bits =
+      std::uint32_t{(I2C_IC_CON_SPEED_VALUE_FAST << I2C_IC_CON_SPEED_LSB) |
+                    I2C_IC_CON_TX_EMPTY_CTRL_BITS};
+
+   /**
+    * @brief Writes IC_CON: the shared bits plus the bits for one role.
+    *
+    * The whole register is replaced, so any IC_CON bit not in shared_control_bits or role_bits is
+    * cleared, including MASTER_MODE and IC_SLAVE_DISABLE. Call set_mode() afterwards to select the
+    * role.
+    *
+    * The block must be disabled; writes while enabled are ignored by the hardware.
+    *
+    * @param role_bits The controller- or peripheral-specific IC_CON bits.
+    */
+   static auto set_control(std::uint32_t role_bits) noexcept -> void
+   {
+      hw().con = shared_control_bits | role_bits;
+   }
+
+   /**
+    * @brief Gets the IC_CON register.
+    * @return The IC_CON bits.
+    */
+   [[nodiscard]] static auto control() noexcept -> std::uint32_t { return hw().con; }
+
+   /**
+    * @brief Sets the role the block plays on the bus.
+    *
+    * Sets or clears MASTER_MODE and IC_SLAVE_DISABLE in IC_CON together, so exactly one role is
+    * active: both set for a controller, both clear for a peripheral. The other IC_CON bits are
+    * kept.
+    *
+    * The block must be disabled; writes while enabled are ignored by the hardware.
+    *
+    * @param mode The role.
+    */
+   static auto set_mode(I2cMode mode) noexcept -> void
+   {
+      constexpr auto role_mask = I2C_IC_CON_MASTER_MODE_BITS | I2C_IC_CON_IC_SLAVE_DISABLE_BITS;
+      write_register_masked(hw().con, (mode == I2cMode::controller) ? role_mask : 0u, role_mask);
+   }
+
+   /**
+    * @brief Gets the role the block is configured for.
+    *
+    * Reads the MASTER_MODE bit in IC_CON. IC_SLAVE_DISABLE is expected to match it: set for a
+    * controller, clear for a peripheral.
+    *
+    * @return I2cMode::controller if MASTER_MODE is set, otherwise I2cMode::peripheral.
+    */
+   [[nodiscard]] static auto mode() noexcept -> I2cMode
+   {
+      return (hw().con & I2C_IC_CON_MASTER_MODE_BITS) ? I2cMode::controller
+                                                      : I2cMode::peripheral;
+   }
+
+   // ------------------------------------------------------------------------------------
    // Spike filter and SDA hold
    // ------------------------------------------------------------------------------------
 
@@ -195,6 +278,46 @@ public:
    // ------------------------------------------------------------------------------------
    // FIFOs
    // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets the TX FIFO threshold.
+    *
+    * TX_EMPTY rises while the TX FIFO holds this many entries or fewer (with TX_EMPTY_CTRL set,
+    * only once the last byte has also left the shift register). Can be changed while enabled.
+    *
+    * @param level The threshold, from 0 to hardware_buffer_capacity - 1. Larger values are
+    * clamped.
+    */
+   static auto set_transmit_threshold(std::size_t level) noexcept -> void
+   {
+      hw().tx_tl = static_cast<std::uint32_t>(std::min(level, hardware_buffer_capacity - 1));
+   }
+
+   /**
+    * @brief Gets the TX FIFO threshold.
+    * @return The threshold. TX_EMPTY rises at this many entries or fewer.
+    */
+   [[nodiscard]] static auto transmit_threshold() noexcept -> std::size_t { return hw().tx_tl; }
+
+   /**
+    * @brief Sets the RX FIFO threshold.
+    *
+    * RX_FULL rises once the RX FIFO holds more than this many entries, so 0 raises it on the first
+    * byte. Can be changed while enabled.
+    *
+    * @param level The threshold, from 0 to hardware_buffer_capacity - 1. Larger values are
+    * clamped.
+    */
+   static auto set_receive_threshold(std::size_t level) noexcept -> void
+   {
+      hw().rx_tl = static_cast<std::uint32_t>(std::min(level, hardware_buffer_capacity - 1));
+   }
+
+   /**
+    * @brief Gets the RX FIFO threshold.
+    * @return The threshold. RX_FULL rises above this many entries.
+    */
+   [[nodiscard]] static auto receive_threshold() noexcept -> std::size_t { return hw().rx_tl; }
 
    [[nodiscard]] static auto transmit_buffer_size() noexcept -> std::size_t { return hw().txflr; }
 
@@ -301,6 +424,16 @@ public:
    static auto disable_dma() noexcept -> void
    {
       atomic_register_clear(hw().dma_cr, I2C_IC_DMA_CR_TDMAE_BITS | I2C_IC_DMA_CR_RDMAE_BITS);
+   }
+
+   /**
+    * @brief Checks whether the TX and RX DMA requests are enabled.
+    * @return True if both the TDMAE and RDMAE bits are set.
+    */
+   [[nodiscard]] static auto dma_enabled() noexcept -> bool
+   {
+      constexpr auto mask = I2C_IC_DMA_CR_TDMAE_BITS | I2C_IC_DMA_CR_RDMAE_BITS;
+      return (hw().dma_cr & mask) == mask;
    }
 
 private:

@@ -91,7 +91,7 @@ concept valid_i2c_index = std::cmp_less(Index, system::num_i2cs);
 /**
  * @brief An I2C controller (master).
  *
- * Adds the controller-only features (target address, data commands, aborts, SCL timing and the
+ * Adds the controller-only features (device address, data commands, aborts, SCL timing and the
  * transfers) and the parts that need other blocks (RESETS, clk_sys and the timer) to the
  * register-level interface in BasicI2c.
  *
@@ -105,6 +105,10 @@ class I2c : public BasicI2c<I2cHardwareAddress_v<Index>>
    using Base = BasicI2c<I2cHardwareAddress_v<Index>>;
    using Reset = Resets<I2cResetBlock_v<Index>>;
    using Clock = chrono::AbsoluteClock;
+
+   // The controller-only IC_CON bits, on top of BasicI2c::shared_control_bits: repeated STARTs
+   // allowed. The role bits themselves are set by BasicI2c::set_mode().
+   static constexpr auto control_role_bits = std::uint32_t{I2C_IC_CON_IC_RESTART_EN_BITS};
 
    // One entry in the TX FIFO: a byte to send, or a read request, plus whether to send a
    // repeated START before it and a STOP after it.
@@ -144,7 +148,7 @@ public:
    }
 
    // ------------------------------------------------------------------------------------
-   // Target address
+   // Device address
    // ------------------------------------------------------------------------------------
 
    /**
@@ -153,10 +157,10 @@ public:
     * TAR can only be written while the block is disabled, so this disables the block, writes
     * the address and enables it again.
     *
-    * @param address The 7-bit target address.
+    * @param address The 7-bit device address.
     * @return True on success, false if the block did not disable.
     */
-   static auto set_target(std::uint8_t address) noexcept -> bool
+   static auto set_address(std::uint8_t address) noexcept -> bool
    {
       auto success = disable();
       if (success)
@@ -169,9 +173,9 @@ public:
 
    /**
     * @brief Gets the address the controller talks to.
-    * @return The 7-bit target address.
+    * @return The 7-bit device address.
     */
-   [[nodiscard]] static auto target() noexcept -> std::uint8_t
+   [[nodiscard]] static auto address() noexcept -> std::uint8_t
    {
       return static_cast<std::uint8_t>(hw().tar & I2C_IC_TAR_IC_TAR_BITS);
    }
@@ -213,24 +217,23 @@ public:
     * Uses fast-mode timing with 7-bit addressing and repeated starts enabled, and enables the
     * DMA requests.
     *
-    * @param mode The bus speed, which sets the baud rate.
+    * @param speed The bus speed, which sets the baud rate.
     * @return The actual baud rate, or I2cErrorCode::invalid_baudrate.
     */
-   static auto init(I2cMode mode) noexcept -> I2cExpected<std::uint32_t>
+   static auto init(I2cSpeed speed) noexcept -> I2cExpected<std::uint32_t>
    {
       Reset::restart();
 
-      hw().con = (I2C_IC_CON_SPEED_VALUE_FAST << I2C_IC_CON_SPEED_LSB) |
-                 I2C_IC_CON_MASTER_MODE_BITS | I2C_IC_CON_IC_SLAVE_DISABLE_BITS |
-                 I2C_IC_CON_IC_RESTART_EN_BITS | I2C_IC_CON_TX_EMPTY_CTRL_BITS;
+      Base::set_control(control_role_bits);
+      Base::set_mode(I2cMode::controller);
 
       // TX_EMPTY rises when the TX FIFO is empty, and RX_FULL when the RX FIFO holds one byte.
-      hw().tx_tl = 0;
-      hw().rx_tl = 0;
+      Base::set_transmit_threshold(0);
+      Base::set_receive_threshold(0);
 
       Base::enable_dma();
 
-      return set_baudrate(std::to_underlying(mode));
+      return set_baudrate(std::to_underlying(speed));
    }
 
    /**
@@ -248,7 +251,7 @@ public:
     * The bus must be idle. The timing is derived from clk_sys, so call this again after
     * changing clk_sys.
     *
-    * @param baudrate The requested rate in Hz, up to I2cMode::fast_plus.
+    * @param baudrate The requested rate in Hz, up to I2cSpeed::fast_plus.
     * @return The actual baud rate, I2cErrorCode::invalid_baudrate if the rate cannot be produced,
     * or I2cErrorCode::timeout if the block did not disable.
     */
@@ -632,14 +635,15 @@ private:
 
       if (begin == I2cBegin::restart)
       {
-         if (address != target())
+         // The parameter hides address(), so name the class.
+         if (address != I2c::address())
          {
             return std::unexpected(I2cError{.code = I2cErrorCode::restart_address_mismatch});
          }
          return {};
       }
 
-      if (not set_target(address))
+      if (not set_address(address))
       {
          return std::unexpected(I2cError{.code = I2cErrorCode::timeout});
       }

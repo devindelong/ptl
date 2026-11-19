@@ -23,7 +23,7 @@ namespace ptl
 /**
  * @brief The I2C bus speeds. Each value is the fastest SCL frequency of that speed, in Hz.
  */
-enum class I2cMode : std::uint32_t
+enum class I2cSpeed : std::uint32_t
 {
    standard = 100'000,
    fast = 400'000,
@@ -46,21 +46,21 @@ struct Limits
 };
 
 inline constexpr auto standard = Limits{
-   .baudrate = std::to_underlying(I2cMode::standard),
+   .baudrate = std::to_underlying(I2cSpeed::standard),
    .min_scl_low = std::chrono::nanoseconds{4'700},
    .min_scl_high = std::chrono::nanoseconds{4'000},
    .max_fall_time = std::chrono::nanoseconds{300},
 };
 
 inline constexpr auto fast = Limits{
-   .baudrate = std::to_underlying(I2cMode::fast),
+   .baudrate = std::to_underlying(I2cSpeed::fast),
    .min_scl_low = std::chrono::nanoseconds{1'300},
    .min_scl_high = std::chrono::nanoseconds{600},
    .max_fall_time = std::chrono::nanoseconds{300},
 };
 
 inline constexpr auto fast_plus = Limits{
-   .baudrate = std::to_underlying(I2cMode::fast_plus),
+   .baudrate = std::to_underlying(I2cSpeed::fast_plus),
    .min_scl_low = std::chrono::nanoseconds{500},
    .min_scl_high = std::chrono::nanoseconds{260},
    .max_fall_time = std::chrono::nanoseconds{120},
