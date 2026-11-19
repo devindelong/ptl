@@ -12,16 +12,16 @@
 #include "ptl/iterator/null_inserter.hpp"
 #include "ptl/register/atomic.hpp"
 
-#include <hardware/clocks.h>
-#include <hardware/resets.h>
 #include <hardware/structs/spi.h>
 
+#include <array>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <utility>
 
 namespace ptl
 {
@@ -66,18 +66,18 @@ enum class SpiMode : std::uint8_t
 };
 
 /**
- * @brief A C++ interface to the SPI hardware module.
+ * @brief Register-level interface to an SPI (PL022) block.
+ *
+ * All members are static. This holds the pieces shared by controller and peripheral modes, and
+ * touches only the SPI registers. Transfers live here because the PL022 moves data the same way in
+ * both modes. Anything controller-only, or that needs another block such as RESETS or the clocks,
+ * belongs in a derived class such as Spi.
+ *
+ * @tparam Address The base address of the SPI register block.
  */
 template <std::uintptr_t Address>
 class BasicSpi
 {
-   // prescale is CPSDVSR
-   static constexpr auto PRESCALE_MIN = std::uint32_t{2};
-   static constexpr auto PRESCALE_MAX = std::uint32_t{254};
-   // postdiv is SCR + 1
-   static constexpr auto SCR_MAX = std::uint32_t{255};
-   static constexpr auto POSTDIV_MAX = SCR_MAX + 1;
-
 public:
    static constexpr auto fifo_depth = 8;
 
@@ -168,17 +168,6 @@ public:
    }
 
    /**
-    * @brief Gets the current baud rate.
-    * @return The baud rate.
-    */
-   [[nodiscard]] static auto baudrate(std::uint32_t clock_freq) noexcept -> std::uint32_t
-   {
-      auto prescale = hw().cpsr;
-      auto scr = (hw().cr0 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
-      return calc_baudrate(clock_freq, prescale, scr);
-   }
-
-   /**
     * @brief Sets the data bits format.
     * @details This must be in the range [4, 16].
     * @param num_bits The number of bits per data frame.
@@ -200,24 +189,6 @@ public:
       auto cpha_val = std::to_underlying(cpha) << SPI_SSPCR0_SPH_LSB;
       write_register_masked(
          hw().cr0, cpol_val | cpha_val, SPI_SSPCR0_SPO_BITS | SPI_SSPCR0_SPH_BITS);
-   }
-
-   /**
-    * @brief Sets the baud rate.
-    *
-    * The actual baud rate confifured will be less than or equal to the requested baud rate.
-    *
-    * @return The actual configured baud rate.
-    */
-   static auto set_baudrate(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
-      -> std::uint32_t
-   {
-      auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
-
-      hw().cpsr = prescale;
-      write_register_masked(hw().cr0, scr << SPI_SSPCR0_SCR_LSB, SPI_SSPCR0_SCR_BITS);
-
-      return calc_baudrate(clock_freq, prescale, scr);
    }
 
    /**
@@ -491,13 +462,6 @@ public:
    }
 
 private:
-   [[nodiscard]] static constexpr auto
-   calc_baudrate(std::uint32_t clock_freq, std::uint32_t prescale, std::uint32_t scr) noexcept
-      -> std::uint32_t
-   {
-      return clock_freq / (prescale * (1 + scr));
-   }
-
    /**
     * @brief Converts a data frame to a register value.
     * @param value The data frame value.s
@@ -522,35 +486,6 @@ private:
    [[nodiscard]] static constexpr auto from_register_(std::uint32_t reg) noexcept -> T
    {
       return static_cast<T>(reg);
-   }
-
-   /**
-    * @brief Calculates clock dividers for the desired baud rate.
-    *
-    * The resulting baud rate will be less than or equal to the requested baud rate.
-    *
-    * @return A pair of clock dividers [prescale, scr].
-    */
-   [[nodiscard]] static auto
-   calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
-      -> std::pair<std::uint32_t, std::uint32_t>
-   {
-      assert(
-         (baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= clock_freq / 2u));
-
-      auto clock_freq_64 = static_cast<std::uint64_t>(clock_freq);
-      auto baud_rate_64 = static_cast<std::uint64_t>(baudrate);
-
-      // Calculate the prescale.
-      auto prescale = static_cast<std::uint32_t>(clock_freq_64 / (POSTDIV_MAX * baud_rate_64) + 1);
-      prescale += prescale & 1; // Make p even if it is odd.
-      prescale = std::clamp(prescale, PRESCALE_MIN, PRESCALE_MAX);
-
-      // Calculate SCR.
-      auto scr = static_cast<std::uint32_t>(clock_freq_64 / ((baud_rate_64 + 1) * prescale));
-      scr = std::min(scr, SCR_MAX);
-
-      return {prescale, scr};
    }
 };
 

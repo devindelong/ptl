@@ -11,7 +11,7 @@
 
 #include "ptl/bit.hpp"
 #include "ptl/endian.hpp"
-#include "ptl/i2c/basic_i2c.hpp"
+#include "ptl/i2c/i2c.hpp"
 #include "ptl/i2c/i2c_error.hpp"
 
 #include <algorithm>
@@ -49,7 +49,7 @@ class Max17048
    // |---------|-----------|---------------|-----|---------|--------------------------------------|
    // | 0x02    | VCELL     | 78.125uV/cell | R   | —       | ADC measurement of VCELL             |
    // | 0x04    | SOC       | 1%/256        | R   | —       | Battery state of charge              |
-   // | 0x06    | MODE      | —             | W   | 0x0000  | Quick-start, hibernate, sleep mode   |
+   // | 0x06    | MODE      | —             | R/W | 0x0000  | Quick-start, hibernate, sleep mode   |
    // | 0x08    | VERSION   | —             | R   | 0x001_  | IC production version                |
    // | 0x0A    | HIBRT     | —             | R/W | 0x8030  | Hibernate mode entry/exit thresholds |
    // | 0x0C    | CONFIG    | —             | R/W | 0x971C  | Sleep, alert indicators, compensation|

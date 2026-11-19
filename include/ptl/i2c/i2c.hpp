@@ -8,9 +8,12 @@
  */
 #pragma once
 
+#include "ptl/bit.hpp"
 #include "ptl/chrono.hpp"
 #include "ptl/i2c/basic_i2c.hpp"
 #include "ptl/i2c/i2c_error.hpp"
+#include "ptl/i2c/i2c_timing.hpp"
+#include "ptl/register/atomic.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 
@@ -32,6 +35,24 @@
 
 namespace ptl
 {
+
+/**
+ * @brief How a controller transfer begins.
+ */
+enum class I2cBegin : bool
+{
+   start,  ///< Send a START, addressing a new device
+   restart ///< Send a repeated START, continuing a held transfer to the same device
+};
+
+/**
+ * @brief How a controller transfer ends.
+ */
+enum class I2cEnd : bool
+{
+   stop, ///< Send a STOP and release the bus
+   hold  ///< Keep the bus for a repeated START
+};
 
 /**
  * @brief Gets the register block base address of an I2C instance.
@@ -67,6 +88,15 @@ inline constexpr auto I2cHardwareAddress_v = I2cHardwareAddress<Index>::value;
 template <std::size_t Index>
 concept valid_i2c_index = std::cmp_less(Index, system::num_i2cs);
 
+/**
+ * @brief An I2C controller (master).
+ *
+ * Adds the controller-only features (target address, data commands, aborts, SCL timing and the
+ * transfers) and the parts that need other blocks (RESETS, clk_sys and the timer) to the
+ * register-level interface in BasicI2c.
+ *
+ * @tparam Index The I2C instance number (0 for I2C0, 1 for I2C1).
+ */
 template <std::size_t Index>
    requires valid_i2c_index<Index>
 class I2c : public BasicI2c<I2cHardwareAddress_v<Index>>
@@ -75,6 +105,16 @@ class I2c : public BasicI2c<I2cHardwareAddress_v<Index>>
    using Base = BasicI2c<I2cHardwareAddress_v<Index>>;
    using Reset = Resets<I2cResetBlock_v<Index>>;
    using Clock = chrono::AbsoluteClock;
+
+   // One entry in the TX FIFO: a byte to send, or a read request, plus whether to send a
+   // repeated START before it and a STOP after it.
+   struct DataCommandArgs
+   {
+      std::uint8_t data;
+      bool restart{false};
+      bool stop{false};
+      bool is_read{false};
+   };
 
 public:
    /**
@@ -92,15 +132,75 @@ public:
       return try_disable_for_(WAIT_TIME);
    }
 
+   /**
+    * @brief Asks the controller to abort the current transfer.
+    *
+    * The controller flushes the TX FIFO, sends STOP and raises TX_ABRT with ABRT_USER_ABRT once
+    * the abort is complete. Only valid while enabled.
+    */
+   static auto abort() noexcept -> void
+   {
+      atomic_register_set(hw().enable, I2C_IC_ENABLE_ABORT_BITS);
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Target address
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets the address the controller talks to.
+    *
+    * TAR can only be written while the block is disabled, so this disables the block, writes
+    * the address and enables it again.
+    *
+    * @param address The 7-bit target address.
+    * @return True on success, false if the block did not disable.
+    */
    static auto set_target(std::uint8_t address) noexcept -> bool
    {
       auto success = disable();
       if (success)
       {
-         Base::set_target(address);
+         hw().tar = address;
          Base::enable();
       }
       return success;
+   }
+
+   /**
+    * @brief Gets the address the controller talks to.
+    * @return The 7-bit target address.
+    */
+   [[nodiscard]] static auto target() noexcept -> std::uint8_t
+   {
+      return static_cast<std::uint8_t>(hw().tar & I2C_IC_TAR_IC_TAR_BITS);
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Data commands
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Writes one data command to the TX FIFO without checking for space.
+    */
+   static auto write_command(DataCommandArgs command) noexcept -> void
+   {
+      hw().data_cmd = build_data_command_(command);
+   }
+
+   /**
+    * @brief Writes one data command to the TX FIFO if there is space.
+    * @return True if the command was written, false if the TX FIFO was full.
+    */
+   [[nodiscard]] static auto try_write_command(DataCommandArgs command) noexcept -> bool
+   {
+      if (Base::transmit_buffer_full())
+      {
+         return false;
+      }
+
+      write_command(command);
+      return true;
    }
 
    // ------------------------------------------------------------------------------------
@@ -149,8 +249,8 @@ public:
     * changing clk_sys.
     *
     * @param baudrate The requested rate in Hz, up to I2cMode::fast_plus.
-    * @return The actual baud rate, I2cErrorCode::invalid_baudrate if the rate cannot be produced, or I2cErrorCode::timeout if
-    * the block did not disable.
+    * @return The actual baud rate, I2cErrorCode::invalid_baudrate if the rate cannot be produced,
+    * or I2cErrorCode::timeout if the block did not disable.
     */
    static auto set_baudrate(std::uint32_t baudrate) noexcept -> I2cExpected<std::uint32_t>
    {
@@ -161,18 +261,19 @@ public:
       }
 
       // The I2C block is clocked from clk_sys.
-      const auto result = Base::set_baudrate(baudrate, clock_get_hz(clk_sys));
+      const auto result = write_scl_timing_(baudrate, clock_get_hz(clk_sys));
       Base::enable();
       return result;
    }
 
    /**
-    * @brief Gets the current SCL frequency.
+    * @brief Gets the SCL frequency the hardware produces, not counting bus rise and fall times.
     * @return The baud rate in Hz.
     */
    [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
-      return Base::baudrate(clock_get_hz(clk_sys));
+      return i2c_timing::actual_baudrate(
+         clock_get_hz(clk_sys), hw().fs_scl_lcnt, hw().fs_scl_hcnt, Base::spike_filter());
    }
 
    // ------------------------------------------------------------------------------------
@@ -191,8 +292,7 @@ public:
     * bytes the device acknowledged.
     */
    template <std::ranges::input_range R>
-      requires std::same_as<std::ranges::range_value_t<R>, std::byte> &&
-               std::ranges::sized_range<R>
+      requires std::same_as<std::ranges::range_value_t<R>, std::byte> && std::ranges::sized_range<R>
    static auto write_until(
       std::uint8_t address,
       R&& data,
@@ -214,7 +314,7 @@ public:
       const auto last = std::ranges::ssize(data) - 1;
       for (auto [index, byte] : std::views::enumerate(data))
       {
-         Base::write_command(
+         write_command(
             {.data = std::to_integer<std::uint8_t>(byte),
              .restart = (index == 0) and (begin == I2cBegin::restart),
              .stop = (index == last) and (end == I2cEnd::stop)});
@@ -245,8 +345,7 @@ public:
     * See write_until().
     */
    template <std::ranges::input_range R>
-      requires std::same_as<std::ranges::range_value_t<R>, std::byte> &&
-               std::ranges::sized_range<R>
+      requires std::same_as<std::ranges::range_value_t<R>, std::byte> && std::ranges::sized_range<R>
    static auto write_for(
       std::uint8_t address,
       R&& data,
@@ -263,8 +362,7 @@ public:
     * See write_until().
     */
    template <std::ranges::input_range R>
-      requires std::same_as<std::ranges::range_value_t<R>, std::byte> &&
-               std::ranges::sized_range<R>
+      requires std::same_as<std::ranges::range_value_t<R>, std::byte> && std::ranges::sized_range<R>
    static auto write(
       std::uint8_t address,
       R&& data,
@@ -312,7 +410,7 @@ public:
       const auto last = std::ranges::ssize(data) - 1;
       for (auto [index, byte] : std::views::enumerate(data))
       {
-         Base::write_command(
+         write_command(
             {.data = 0,
              .restart = (index == 0) and (begin == I2cBegin::restart),
              .stop = (index == last) and (end == I2cEnd::stop),
@@ -406,10 +504,9 @@ public:
     * See read_until().
     */
    template <std::size_t N>
-   [[nodiscard]] static auto read(
-      std::uint8_t address,
-      I2cBegin begin = I2cBegin::start,
-      I2cEnd end = I2cEnd::stop) noexcept -> I2cExpected<std::array<std::byte, N>>
+   [[nodiscard]] static auto
+   read(std::uint8_t address, I2cBegin begin = I2cBegin::start, I2cEnd end = I2cEnd::stop) noexcept
+      -> I2cExpected<std::array<std::byte, N>>
    {
       return read_until<N>(address, Clock::time_point::max(), begin, end);
    }
@@ -436,9 +533,75 @@ public:
 private:
    [[nodiscard]] static auto hw() noexcept -> i2c_hw_t& { return Base::hw(); }
 
+   // Builds the IC_DATA_CMD value for one data command.
+   [[nodiscard]] static constexpr auto build_data_command_(DataCommandArgs command) noexcept
+      -> std::uint32_t
+   {
+      auto bit_if = [](bool cond, std::uint32_t index)
+      { return set_bits_if<std::uint32_t>(0, cond, index); };
+
+      return bit_if(command.restart, I2C_IC_DATA_CMD_RESTART_MSB) |
+             bit_if(command.stop, I2C_IC_DATA_CMD_STOP_MSB) |
+             bit_if(command.is_read, I2C_IC_DATA_CMD_CMD_MSB) |
+             static_cast<std::uint32_t>(command.data);
+   }
+
+   // Sets the SCL frequency as close as possible to the requested rate. The cycles the hardware
+   // adds to each SCL period are allowed for, so the actual rate differs from the requested one
+   // only by rounding to a whole number of clock cycles. The block must be disabled; writes while
+   // enabled are ignored by the hardware. Returns the actual rate, or invalid_baudrate if the rate
+   // cannot be produced from clock_hz.
+   [[nodiscard]] static auto
+   write_scl_timing_(std::uint32_t baudrate, std::uint32_t clock_hz) noexcept
+      -> I2cExpected<std::uint32_t>
+   {
+      if (baudrate == 0 or baudrate > i2c_timing::fast_plus.baudrate)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+
+      // Every time below is a count of cycles of the clock that drives the I2C block.
+
+      // Cycles in one SCL period: clock_hz / baudrate, rounded to the nearest cycle by adding
+      // half the divisor first. At 150 MHz and 400 kHz this is 375.
+      const auto period = (clock_hz + baudrate / 2) / baudrate;
+
+      // Turn the period into register values, allowing for the cycles the hardware adds; see
+      // i2c_timing::scl_counts. For 375 cycles that is 224 low, 129 high and a spike filter of 14.
+      const auto counts = i2c_timing::scl_counts(period);
+      if (not counts)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+      const auto [low, high, spike_filter] = *counts;
+
+      // SDA must keep its value after SCL starts to fall, until SCL has finished falling. The
+      // specification allows a fall to take 300 ns, or 120 ns on a fast-mode-plus bus, so SDA is
+      // held for that long.
+      const auto hold_time = (baudrate < i2c_timing::fast_plus.baudrate)
+                                ? i2c_timing::fast.max_fall_time
+                                : i2c_timing::fast_plus.max_fall_time;
+      const auto hold = i2c_timing::cycles_for(clock_hz, hold_time);
+
+      // The hold has to end before SCL rises again, or the rate is too fast for this clock.
+      if (hold > low - i2c_timing::sda_hold_margin)
+      {
+         return std::unexpected(I2cError{.code = I2cErrorCode::invalid_baudrate});
+      }
+
+      // The fast-mode speed setting is used for every rate, so the fast-mode (FS) count registers
+      // are the ones in use, including for standard mode and fast-mode plus.
+      hw().fs_scl_hcnt = high;
+      hw().fs_scl_lcnt = low;
+      Base::set_spike_filter(spike_filter);
+      Base::set_transmit_hold(hold);
+
+      return i2c_timing::actual_baudrate(clock_hz, low, high, spike_filter);
+   }
+
    // Waits until any of the raw interrupt bits is set. Returns false if the deadline passed first.
-   [[nodiscard]] static auto wait_until_(std::uint32_t raw_bits, Clock::time_point deadline) noexcept
-      -> bool
+   [[nodiscard]] static auto
+   wait_until_(std::uint32_t raw_bits, Clock::time_point deadline) noexcept -> bool
    {
       while (not(Base::raw_interrupts() & raw_bits))
       {
@@ -469,7 +632,7 @@ private:
 
       if (begin == I2cBegin::restart)
       {
-         if (address != Base::target())
+         if (address != target())
          {
             return std::unexpected(I2cError{.code = I2cErrorCode::restart_address_mismatch});
          }
@@ -516,12 +679,13 @@ private:
    {
       static constexpr auto ABORT_TIME = std::chrono::milliseconds{1};
 
-      Base::abort();
+      abort();
       const auto released = wait_for_(I2C_IC_RAW_INTR_STAT_TX_ABRT_BITS, ABORT_TIME);
       Base::clear_abort();
 
-      return {.code = released ? I2cErrorCode::timeout : I2cErrorCode::bus_stuck,
-              .bytes_transferred = transferred};
+      return {
+         .code = released ? I2cErrorCode::timeout : I2cErrorCode::bus_stuck,
+         .bytes_transferred = transferred};
    }
 
    // Disables the block and waits for it to take effect. Returns false if the timeout passed.

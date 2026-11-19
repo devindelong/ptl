@@ -17,6 +17,8 @@
 // #include "pico/cyw43_arch.h"
 
 constexpr auto TIME_MEASURE_MS = 20;
+// The SHT45 datasheet gives a maximum soft reset time of 1ms.
+constexpr auto TIME_RESET_MS = 1;
 constexpr auto TIME_DELAY_MS = 1000;
 
 using I2cPins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
@@ -57,6 +59,13 @@ int main()
    }
 
    auto sht45 = Sht45{};
+
+   // Start the sensor from a known state.
+   if (auto reset = sht45.reset(); not reset)
+   {
+      printf("SHT45 reset failed: %s\n", ptl::to_string(reset.error().code).data());
+   }
+   sleep_ms(TIME_RESET_MS);
 
    while (true)
    {

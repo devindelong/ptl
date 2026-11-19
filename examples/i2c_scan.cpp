@@ -72,7 +72,7 @@ constexpr auto SCAN_PERIOD_MS = 1000;
 constexpr auto WRITE_PROBE_DATA = std::array{std::byte{0}};
 
 // How many probes ended with each error code during one scan, indexed by the code.
-constexpr auto ERROR_CODE_COUNT = std::to_underlying(ptl::I2cErrorCode::aborted) + 1;
+constexpr auto ERROR_CODE_COUNT = std::to_underlying(ptl::I2cErrorCode::crc_check_failed) + 1;
 auto error_counts = std::array<unsigned, ERROR_CODE_COUNT>{};
 
 // The last probe in a scan that failed for a reason other than nothing answering.

@@ -17,6 +17,7 @@
 #include <hardware/regs/addressmap.h>
 #include <hardware/structs/spi.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <type_traits>
@@ -129,7 +130,10 @@ template <std::size_t Index>
 inline constexpr auto SpiHardwareAddress_v = SpiHardwareAddress<Index>::value;
 
 /**
- * @brief A C++ interface to the SPI hardware module.
+ * @brief An SPI controller (master).
+ *
+ * Adds controller-only features, such as the baud rate, and the parts that need other blocks
+ * (RESETS and clk_peri) to the register-level interface in BasicSpi.
  *
  * @code
  * constinit auto spi = ptl::Spi<0>{};
@@ -150,14 +154,23 @@ class Spi : public BasicSpi<SpiHardwareAddress_v<Index>>
    // The RESETS block bit for this SPI instance.
    using ResetsType = SpiReset<Index>;
 
+   // prescale is CPSDVSR
+   static constexpr auto PRESCALE_MIN = std::uint32_t{2};
+   static constexpr auto PRESCALE_MAX = std::uint32_t{254};
+   // postdiv is SCR + 1
+   static constexpr auto SCR_MAX = std::uint32_t{255};
+   static constexpr auto POSTDIV_MAX = SCR_MAX + 1;
+
 public:
    /**
-    * @brief Initializes and configures the SPI module.
+    * @brief Initializes the SPI module as a controller and configures it.
     * @detail This must be called once after boot.
     */
    static auto init(SpiConfig const& config = {}) -> void
    {
       ResetsType::restart();
+      // Controller is the reset default, but set it so init does not depend on that.
+      BasicSpiType::set_mode(SpiMode::controller);
       configure(config);
       BasicSpiType::enable_dma();
    }
@@ -188,7 +201,9 @@ public:
     */
    [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
-      return BasicSpiType::baudrate(clock_get_hz(clk_peri));
+      auto prescale = hw().cpsr;
+      auto scr = (hw().cr0 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
+      return calc_baudrate_(clock_get_hz(clk_peri), prescale, scr);
    }
 
    /**
@@ -200,7 +215,53 @@ public:
     */
    static auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      return BasicSpiType::set_baudrate(baudrate, clock_get_hz(clk_peri));
+      // The SPI block is clocked from clk_peri.
+      const auto clock_freq = clock_get_hz(clk_peri);
+      auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
+
+      hw().cpsr = prescale;
+      write_register_masked(hw().cr0, scr << SPI_SSPCR0_SCR_LSB, SPI_SSPCR0_SCR_BITS);
+
+      return calc_baudrate_(clock_freq, prescale, scr);
+   }
+
+private:
+   [[nodiscard]] static auto hw() noexcept -> spi_hw_t& { return BasicSpiType::hw(); }
+
+   [[nodiscard]] static constexpr auto
+   calc_baudrate_(std::uint32_t clock_freq, std::uint32_t prescale, std::uint32_t scr) noexcept
+      -> std::uint32_t
+   {
+      return clock_freq / (prescale * (1 + scr));
+   }
+
+   /**
+    * @brief Calculates clock dividers for the desired baud rate.
+    *
+    * The resulting baud rate will be less than or equal to the requested baud rate.
+    *
+    * @return A pair of clock dividers [prescale, scr].
+    */
+   [[nodiscard]] static auto
+   calc_baudrate_dividers_(std::uint32_t baudrate, std::uint32_t clock_freq) noexcept
+      -> std::pair<std::uint32_t, std::uint32_t>
+   {
+      assert(
+         (baudrate >= clock_freq / (PRESCALE_MAX * POSTDIV_MAX)) && (baudrate <= clock_freq / 2u));
+
+      auto clock_freq_64 = static_cast<std::uint64_t>(clock_freq);
+      auto baud_rate_64 = static_cast<std::uint64_t>(baudrate);
+
+      // Calculate the prescale.
+      auto prescale = static_cast<std::uint32_t>(clock_freq_64 / (POSTDIV_MAX * baud_rate_64) + 1);
+      prescale += prescale & 1; // Make p even if it is odd.
+      prescale = std::clamp(prescale, PRESCALE_MIN, PRESCALE_MAX);
+
+      // Calculate SCR.
+      auto scr = static_cast<std::uint32_t>(clock_freq_64 / ((baud_rate_64 + 1) * prescale));
+      scr = std::min(scr, SCR_MAX);
+
+      return {prescale, scr};
    }
 };
 
