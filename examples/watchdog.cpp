@@ -7,7 +7,7 @@
  * @author Devin DeLong
  */
 
-#include "ptl/watchdog/watchdog.hpp"
+#include "ptl/watchdog.hpp"
 
 #include <pico/stdlib.h>
 

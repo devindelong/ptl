@@ -32,27 +32,27 @@ enum class ResetBlock_rp2040 : std::uint32_t
    adc = RESET_ADC,               ///< ADC
    busctrl = RESET_BUSCTRL,       ///< Bus fabric control
    dma = RESET_DMA,               ///< DMA
-   i2c0 = RESET_I2C0,             ///< I2C0
-   i2c1 = RESET_I2C1,             ///< I2C1
+   i2c_0 = RESET_I2C0,            ///< I2C0
+   i2c_1 = RESET_I2C1,            ///< I2C1
    io_bank0 = RESET_IO_BANK0,     ///< Bank 0 GPIO function select and interrupts
    io_qspi = RESET_IO_QSPI,       ///< QSPI GPIO function select and interrupts
    jtag = RESET_JTAG,             ///< JTAG
    pads_bank0 = RESET_PADS_BANK0, ///< Bank 0 GPIO pad controls
    pads_qspi = RESET_PADS_QSPI,   ///< QSPI pad controls
-   pio0 = RESET_PIO0,             ///< PIO0
-   pio1 = RESET_PIO1,             ///< PIO1
-   pll_sys = RESET_PLL_SYS,       ///< System PLL
-   pll_usb = RESET_PLL_USB,       ///< USB PLL
+   pio_0 = RESET_PIO0,            ///< PIO0
+   pio_1 = RESET_PIO1,            ///< PIO1
    pwm = RESET_PWM,               ///< PWM
    rtc = RESET_RTC,               ///< Real-time clock
-   spi0 = RESET_SPI0,             ///< SPI0
-   spi1 = RESET_SPI1,             ///< SPI1
+   spi_0 = RESET_SPI0,            ///< SPI0
+   spi_1 = RESET_SPI1,            ///< SPI1
+   sys_pll = RESET_PLL_SYS,       ///< System PLL
    syscfg = RESET_SYSCFG,         ///< System configuration
    sysinfo = RESET_SYSINFO,       ///< System information
    tbman = RESET_TBMAN,           ///< Testbench manager
    timer = RESET_TIMER,           ///< Timer
-   uart0 = RESET_UART0,           ///< UART0
-   uart1 = RESET_UART1,           ///< UART1
+   uart_0 = RESET_UART0,          ///< UART0
+   uart_1 = RESET_UART1,          ///< UART1
+   usb_pll = RESET_PLL_USB,       ///< USB PLL
    usbctrl = RESET_USBCTRL,       ///< USB controller
 };
 
@@ -76,30 +76,30 @@ enum class ResetBlock_rp2350 : std::uint32_t
    busctrl = RESET_BUSCTRL,       ///< Bus fabric control
    dma = RESET_DMA,               ///< DMA
    hstx = RESET_HSTX,             ///< HSTX high-speed serial transmit
-   i2c0 = RESET_I2C0,             ///< I2C0
-   i2c1 = RESET_I2C1,             ///< I2C1
+   i2c_0 = RESET_I2C0,            ///< I2C0
+   i2c_1 = RESET_I2C1,            ///< I2C1
    io_bank0 = RESET_IO_BANK0,     ///< Bank 0 GPIO function select and interrupts
    io_qspi = RESET_IO_QSPI,       ///< QSPI GPIO function select and interrupts
    jtag = RESET_JTAG,             ///< JTAG
    pads_bank0 = RESET_PADS_BANK0, ///< Bank 0 GPIO pad controls
    pads_qspi = RESET_PADS_QSPI,   ///< QSPI pad controls
-   pio0 = RESET_PIO0,             ///< PIO0
-   pio1 = RESET_PIO1,             ///< PIO1
-   pio2 = RESET_PIO2,             ///< PIO2
-   pll_sys = RESET_PLL_SYS,       ///< System PLL
-   pll_usb = RESET_PLL_USB,       ///< USB PLL
+   pio_0 = RESET_PIO0,            ///< PIO0
+   pio_1 = RESET_PIO1,            ///< PIO1
+   pio_2 = RESET_PIO2,            ///< PIO2
    pwm = RESET_PWM,               ///< PWM
    sha256 = RESET_SHA256,         ///< SHA-256 accelerator
-   spi0 = RESET_SPI0,             ///< SPI0
-   spi1 = RESET_SPI1,             ///< SPI1
+   spi_0 = RESET_SPI0,            ///< SPI0
+   spi_1 = RESET_SPI1,            ///< SPI1
+   sys_pll = RESET_PLL_SYS,       ///< System PLL
    syscfg = RESET_SYSCFG,         ///< System configuration
    sysinfo = RESET_SYSINFO,       ///< System information
    tbman = RESET_TBMAN,           ///< Testbench manager
-   timer0 = RESET_TIMER0,         ///< Timer 0
-   timer1 = RESET_TIMER1,         ///< Timer 1
+   timer_0 = RESET_TIMER0,        ///< Timer 0
+   timer_1 = RESET_TIMER1,        ///< Timer 1
    trng = RESET_TRNG,             ///< True random number generator
-   uart0 = RESET_UART0,           ///< UART0
-   uart1 = RESET_UART1,           ///< UART1
+   uart_0 = RESET_UART0,          ///< UART0
+   uart_1 = RESET_UART1,          ///< UART1
+   usb_pll = RESET_PLL_USB,       ///< USB PLL
    usbctrl = RESET_USBCTRL,       ///< USB controller
 };
 
@@ -140,12 +140,12 @@ template <std::size_t Index>
 struct SpiResetBlock;
 
 template <>
-struct SpiResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::spi0>
+struct SpiResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::spi_0>
 {
 };
 
 template <>
-struct SpiResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::spi1>
+struct SpiResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::spi_1>
 {
 };
 
@@ -167,12 +167,12 @@ template <std::size_t Index>
 struct I2cResetBlock;
 
 template <>
-struct I2cResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::i2c0>
+struct I2cResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::i2c_0>
 {
 };
 
 template <>
-struct I2cResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::i2c1>
+struct I2cResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::i2c_1>
 {
 };
 
@@ -195,18 +195,18 @@ template <std::size_t Index>
 struct PioResetBlock;
 
 template <>
-struct PioResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::pio0>
+struct PioResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::pio_0>
 {
 };
 
 template <>
-struct PioResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::pio1>
+struct PioResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::pio_1>
 {
 };
 
 #if PICO_RP2350
 template <>
-struct PioResetBlock<2> : std::integral_constant<ResetBlock, ResetBlock::pio2>
+struct PioResetBlock<2> : std::integral_constant<ResetBlock, ResetBlock::pio_2>
 {
 };
 #endif // PICO_RP2350
@@ -229,12 +229,12 @@ template <std::size_t Index>
 struct UartResetBlock;
 
 template <>
-struct UartResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::uart0>
+struct UartResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::uart_0>
 {
 };
 
 template <>
-struct UartResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::uart1>
+struct UartResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::uart_1>
 {
 };
 
@@ -265,12 +265,12 @@ struct TimerResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::timer
 
 #if PICO_RP2350
 template <>
-struct TimerResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::timer0>
+struct TimerResetBlock<0> : std::integral_constant<ResetBlock, ResetBlock::timer_0>
 {
 };
 
 template <>
-struct TimerResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::timer1>
+struct TimerResetBlock<1> : std::integral_constant<ResetBlock, ResetBlock::timer_1>
 {
 };
 #endif // PICO_RP2350

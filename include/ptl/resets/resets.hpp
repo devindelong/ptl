@@ -32,7 +32,7 @@ namespace ptl
  * can be used:
  *
  * @code
- * using SpiResets = Resets<ResetBlock::spi0, ResetBlock::dma>;
+ * using SpiResets = Resets<ResetBlock::spi_0, ResetBlock::dma>;
  *
  * SpiResets::restart(); // start both from a known state
  * @endcode
