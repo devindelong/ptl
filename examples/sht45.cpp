@@ -14,6 +14,8 @@
 
 #include <pico/stdlib.h>
 
+#include <cstdio>
+
 // #include "pico/cyw43_arch.h"
 
 constexpr auto TIME_MEASURE_MS = 20;
@@ -34,7 +36,7 @@ int main()
    {
       while (true)
       {
-         printf("I2C init failed \n");
+         std::printf("I2C init failed \n");
          sleep_ms(TIME_DELAY_MS);
       }
    }
@@ -44,7 +46,7 @@ int main()
    // Start the sensor from a known state.
    if (auto reset = sht45.reset(); not reset)
    {
-      printf("SHT45 reset failed: %s\n", ptl::to_string(reset.error().code).data());
+      std::printf("SHT45 reset failed: %s\n", ptl::to_string(reset.error().code).data());
    }
    sleep_ms(TIME_RESET_MS);
 
@@ -60,11 +62,11 @@ int main()
       if (measurement)
       {
          const auto [temp, rh] = measurement.value();
-         printf("Temp: %f, RH: %f \n", temp * 9.0 / 5.0 + 32.0, rh);
+         std::printf("Temp: %f, RH: %f \n", temp * 9.0 / 5.0 + 32.0, rh);
       }
       else
       {
-         printf("Could not read from SHT45: %s\n", ptl::to_string(measurement.error().code).data());
+         std::printf("Could not read from SHT45: %s\n", ptl::to_string(measurement.error().code).data());
       }
 
       sleep_ms(TIME_DELAY_MS);

@@ -17,6 +17,8 @@
 #include <pico/stdlib.h>
 #include <pico/time.h>
 
+#include <cstdio>
+
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 
@@ -79,11 +81,11 @@ int main()
 
       if (version == RFM95_EXPECTED_VERSION)
       {
-         printf("RFM95W detected, RegVersion = 0x%02X\n", version);
+         std::printf("RFM95W detected, RegVersion = 0x%02X\n", version);
       }
       else
       {
-         printf(
+         std::printf(
             "Unexpected RegVersion = 0x%02X (expected 0x%02X) - check wiring\n", version,
             RFM95_EXPECTED_VERSION);
       }

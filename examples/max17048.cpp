@@ -14,6 +14,8 @@
 
 #include <pico/stdlib.h>
 
+#include <cstdio>
+
 constexpr auto TIME_DELAY_MS = 1000;
 
 using I2c = ptl::I2c<PICO_DEFAULT_I2C>;
@@ -25,7 +27,7 @@ bool check(char const* step, Max17048::Expected<void> const& result)
 {
    if (not result)
    {
-      printf("%s failed: %s\n", step, ptl::to_string(result.error().code).data());
+      std::printf("%s failed: %s\n", step, ptl::to_string(result.error().code).data());
    }
    return result.has_value();
 }
@@ -59,7 +61,7 @@ int main()
    {
       while (true)
       {
-         printf("I2C init failed \n");
+         std::printf("I2C init failed \n");
          sleep_ms(TIME_DELAY_MS);
       }
    }
@@ -71,26 +73,26 @@ int main()
    {
       if (auto version = battery_monitor.read_version())
       {
-         printf("Version: 0x%02X\n", version.value());
+         std::printf("Version: 0x%02X\n", version.value());
       }
       else
       {
-         printf("Could not communicate with device!");
+         std::printf("Could not communicate with device!");
       }
 
       if (auto charge = battery_monitor.read_precise_charge())
       {
-         printf("Battery Percentage: %f\n", charge.value());
+         std::printf("Battery Percentage: %f\n", charge.value());
       }
 
       if (auto alerts = battery_monitor.read_alerts())
       {
-         printf("Alerts [reset_indicator]: %i\n", alerts->reset_indicator);
-         printf("Alerts [voltage_high]: %i\n", alerts->voltage_high);
-         printf("Alerts [voltage_low]: %i\n", alerts->voltage_low);
-         printf("Alerts [voltage_reset]: %i\n", alerts->voltage_reset);
-         printf("Alerts [soc_low]: %i\n", alerts->soc_low);
-         printf("Alerts [soc_change]: %i\n", alerts->soc_change);
+         std::printf("Alerts [reset_indicator]: %i\n", alerts->reset_indicator);
+         std::printf("Alerts [voltage_high]: %i\n", alerts->voltage_high);
+         std::printf("Alerts [voltage_low]: %i\n", alerts->voltage_low);
+         std::printf("Alerts [voltage_reset]: %i\n", alerts->voltage_reset);
+         std::printf("Alerts [soc_low]: %i\n", alerts->soc_low);
+         std::printf("Alerts [soc_change]: %i\n", alerts->soc_change);
 
          // Clear the flags and release the ALRT pin once they have been handled.
          if (
@@ -103,46 +105,46 @@ int main()
 
       if (auto threshold = battery_monitor.read_low_charge_threshold())
       {
-         printf("Low charge threshold: %u%%\n", threshold.value());
+         std::printf("Low charge threshold: %u%%\n", threshold.value());
       }
 
       if (auto rcomp = battery_monitor.read_rcomp())
       {
-         printf("RCOMP: 0x%02X\n", rcomp.value());
+         std::printf("RCOMP: 0x%02X\n", rcomp.value());
       }
 
       if (auto hibernating = battery_monitor.is_hibernating())
       {
-         printf("Hibernating: %i\n", hibernating.value());
+         std::printf("Hibernating: %i\n", hibernating.value());
       }
 
       if (auto hibernate = battery_monitor.read_hibernate_thresholds())
       {
-         printf(
+         std::printf(
             "Hibernate thresholds: rate = %f%%/hr, active = %u mV\n", hibernate->hibernate_rate,
             hibernate->active_voltage_mv);
       }
 
       if (auto valerts = battery_monitor.read_voltage_alerts())
       {
-         printf("VoltageAlerts: min = %i, max = %i \n", valerts->min, valerts->max);
+         std::printf("VoltageAlerts: min = %i, max = %i \n", valerts->min, valerts->max);
       }
 
       if (auto id = battery_monitor.read_id())
       {
-         printf("ID: %i\n", id.value());
+         std::printf("ID: %i\n", id.value());
       }
 
       if (auto vreset = battery_monitor.read_vreset_id())
       {
-         printf("VRESET[ID]: %i\n", vreset->id);
-         printf("VRESET: %i \n", vreset->voltage_level);
-         printf("VRESET[DIS]: %i \n", vreset->disable_analog_comparator);
+         std::printf("VRESET[ID]: %i\n", vreset->id);
+         std::printf("VRESET: %i \n", vreset->voltage_level);
+         std::printf("VRESET[DIS]: %i \n", vreset->disable_analog_comparator);
       }
 
       if (auto crate = battery_monitor.read_charge_rate())
       {
-         printf("CRATE: %f\n", crate.value());
+         std::printf("CRATE: %f\n", crate.value());
       }
 
       sleep_ms(TIME_DELAY_MS);
