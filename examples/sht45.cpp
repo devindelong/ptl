@@ -22,32 +22,13 @@ constexpr auto TIME_RESET_MS = 1;
 constexpr auto TIME_DELAY_MS = 1000;
 
 using I2cPins = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
-using LedGroup0 = ptl::GpioGroup<6, 8>;
-using LedGroup1 = ptl::GpioGroup<7, 9>;
-
 using I2c = ptl::I2c<PICO_DEFAULT_I2C>;
 using Sht45 = ptl::devices::i2c::Sht45<I2c>;
-
-void init_pins()
-{
-   I2cPins::set_function(ptl::GpioFunction::i2c);
-
-   LedGroup0::init();
-   LedGroup0::set_direction_output();
-   LedGroup0::output_low();
-
-   LedGroup1::init();
-   LedGroup1::set_direction_output();
-   LedGroup1::output_high();
-
-   // cyw43_arch_init();
-   // cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, false);
-}
 
 int main()
 {
    stdio_init_all();
-   init_pins();
+   I2cPins::set_function(ptl::GpioFunction::i2c);
 
    if (not I2c::init(ptl::I2cSpeed::fast))
    {
@@ -85,15 +66,7 @@ int main()
       {
          printf("Could not read from SHT45: %s\n", ptl::to_string(measurement.error().code).data());
       }
+
       sleep_ms(TIME_DELAY_MS);
-
-      LedGroup0::toggle_output();
-      LedGroup1::toggle_output();
-
-      auto x = LedGroup0::read_output();
-      auto pins = LedGroup0::indices();
-
-      printf("LED_GROUP_A output: %i, %i \n", x[0], x[1]);
-      printf("LED_GROUP_A pins: %i, %i \n", pins[0], pins[1]);
    }
 }

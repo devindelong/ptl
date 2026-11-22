@@ -13,8 +13,8 @@
 
 #include <chrono>
 #include <cstdio>
-
-using Watchdog = ptl::Watchdog;
+#include <ranges>
+#include <string_view>
 
 // The watchdog resets the board if it is not fed for this long.
 constexpr auto TIMEOUT = std::chrono::milliseconds{2000};
@@ -26,9 +26,9 @@ constexpr auto FEED_COUNT = 6;
 constexpr auto USB_CONNECT_DELAY_MS = 2000;
 
 // Counts watchdog resets in scratch register 0, which keeps its value through them.
-auto& reboot_count = Watchdog::scratch<0>();
+auto& reboot_count = ptl::Watchdog::scratch<0>();
 
-[[nodiscard]] auto to_string(ptl::WatchdogReason reason) -> char const*
+[[nodiscard]] constexpr auto to_string(ptl::WatchdogReason reason) -> std::string_view
 {
    switch (reason)
    {
@@ -49,34 +49,30 @@ int main()
 
    // A power-on reset clears the scratch registers; anything else that is not ours, such as a
    // bootrom reboot, should start the count again too.
-   if (Watchdog::caused_reboot())
-   {
-      reboot_count = reboot_count + 1;
-   }
-   else
-   {
-      reboot_count = 0;
-   }
+   reboot_count = ptl::Watchdog::caused_reboot() ? reboot_count + 1 : 0;
 
    std::printf("\nWatchdog example\n");
-   std::printf("Last reset reason: %s\n", to_string(Watchdog::reason()));
-   std::printf("Caused by this program's watchdog: %s\n", Watchdog::caused_reboot() ? "yes" : "no");
+   std::printf("Last reset reason: %s\n", to_string(ptl::Watchdog::reason()).data());
+   std::printf(
+      "Caused by this program's watchdog: %s\n", ptl::Watchdog::caused_reboot() ? "yes" : "no");
    std::printf("Watchdog resets so far: %lu\n", static_cast<unsigned long>(reboot_count));
    std::printf(
       "Max timeout: %lld ms\n",
       static_cast<long long>(
-         std::chrono::duration_cast<std::chrono::milliseconds>(Watchdog::max_timeout).count()));
+         std::chrono::duration_cast<std::chrono::milliseconds>(ptl::Watchdog::max_timeout)
+            .count()));
 
-   Watchdog::enable(TIMEOUT);
+   ptl::Watchdog::enable(TIMEOUT);
 
-   for (auto i = 0; i < FEED_COUNT; ++i)
+   for (auto _ : std::views::iota(0, FEED_COUNT))
    {
       sleep_ms(FEED_INTERVAL_MS);
       std::printf(
          "Feeding, %lld ms were left\n",
          static_cast<long long>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(Watchdog::remaining()).count()));
-      Watchdog::feed();
+            std::chrono::duration_cast<std::chrono::milliseconds>(ptl::Watchdog::remaining())
+               .count()));
+      ptl::Watchdog::feed();
    }
 
    std::printf("No longer feeding; the watchdog will reset the board\n");
@@ -85,7 +81,8 @@ int main()
       std::printf(
          "  %lld ms left\n",
          static_cast<long long>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(Watchdog::remaining()).count()));
+            std::chrono::duration_cast<std::chrono::milliseconds>(ptl::Watchdog::remaining())
+               .count()));
       sleep_ms(FEED_INTERVAL_MS);
    }
 }

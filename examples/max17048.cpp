@@ -8,8 +8,8 @@
  */
 
 #include "ptl/devices/i2c/max17048.hpp"
-#include "ptl/gpio/gpio.hpp"
 #include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_group.hpp"
 #include "ptl/i2c/i2c.hpp"
 
 #include <pico/stdlib.h>
@@ -18,15 +18,7 @@ constexpr auto TIME_DELAY_MS = 1000;
 
 using I2c = ptl::I2c<PICO_DEFAULT_I2C>;
 using Max17048 = ptl::devices::i2c::Max17048<I2c>;
-
-constinit auto I2C_SDA_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SDA_PIN>{};
-constinit auto I2C_SCL_PIN = ptl::Gpio<PICO_DEFAULT_I2C_SCL_PIN>{};
-
-void init_pins()
-{
-   I2C_SDA_PIN.set_function(ptl::GpioFunction::i2c);
-   I2C_SCL_PIN.set_function(ptl::GpioFunction::i2c);
-}
+using I2cGpios = ptl::GpioGroup<PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN>;
 
 // Prints why a configuration step failed. Returns true if it succeeded.
 bool check(char const* step, Max17048::Expected<void> const& result)
@@ -61,7 +53,7 @@ void configure(Max17048& battery_monitor)
 int main()
 {
    stdio_init_all();
-   init_pins();
+   I2cGpios::set_function(ptl::GpioFunction::i2c);
 
    if (not I2c::init(ptl::I2cSpeed::fast))
    {
@@ -101,8 +93,9 @@ int main()
          printf("Alerts [soc_change]: %i\n", alerts->soc_change);
 
          // Clear the flags and release the ALRT pin once they have been handled.
-         if (alerts->reset_indicator or alerts->voltage_high or alerts->voltage_low or
-             alerts->voltage_reset or alerts->soc_low or alerts->soc_change)
+         if (
+            alerts->reset_indicator or alerts->voltage_high or alerts->voltage_low or
+            alerts->voltage_reset or alerts->soc_low or alerts->soc_change)
          {
             check("clear_alerts", battery_monitor.clear_alerts());
          }
@@ -126,8 +119,7 @@ int main()
       if (auto hibernate = battery_monitor.read_hibernate_thresholds())
       {
          printf(
-            "Hibernate thresholds: rate = %f%%/hr, active = %u mV\n",
-            hibernate->hibernate_rate,
+            "Hibernate thresholds: rate = %f%%/hr, active = %u mV\n", hibernate->hibernate_rate,
             hibernate->active_voltage_mv);
       }
 

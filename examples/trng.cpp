@@ -17,10 +17,8 @@
 
 #include <chrono>
 
-using Trng = ptl::Trng;
-
-// How long to wait for one block. Most take about 2.3 ms with the default settings, but an
-// occasional one takes 100 times longer.
+// How long to wait for one block. Most take about 2 ms, but an occasional one takes 100 times
+// longer.
 constexpr auto READ_TIMEOUT = std::chrono::milliseconds{500};
 constexpr auto TIME_DELAY_MS = 1000;
 
@@ -40,12 +38,12 @@ int main()
 {
    stdio_init_all();
 
-   Trng::init();
+   ptl::Trng::init();
 
    while (true)
    {
       const auto start = ptl::chrono::AbsoluteClock::now();
-      const auto block = Trng::read_for(READ_TIMEOUT);
+      const auto block = ptl::Trng::read_for(READ_TIMEOUT);
       const auto elapsed = ptl::chrono::AbsoluteClock::now() - start;
 
       if (block)
