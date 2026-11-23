@@ -61,7 +61,7 @@ static void rfm95_reset()
 
 static uint8_t rfm95_read_register(std::uint8_t addr)
 {
-   auto scoped_gpio = ptl::ScopedGpio<12>{};
+   auto chip_select = ptl::ScopedGpioLow<SpiCsPin>{};
    Spi::write(addr);
    auto val = Spi::read(std::uint8_t{0x00});
 
