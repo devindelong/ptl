@@ -489,12 +489,14 @@ public:
    }
 
    /**
-    * @brief Simultaneously writes to and reads from the SPI device.
+    * @brief Simultaneously writes to and reads from the SPI device, N data frames at a time.
+    * @tparam N The number of data frames to transfer. Only the first N frames of @p tx_data are
+    * sent.
     * @param tx_data The data frames to write.
     * @return An array containing the received data frames.
     */
    template <std::size_t N, std::ranges::input_range R>
-   static auto transfer_n(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
+   static auto transfer(R&& tx_data) noexcept -> std::array<std::ranges::range_value_t<R>, N>
       requires spi_data_range<R>
    {
       auto rx_data = std::array<std::ranges::range_value_t<R>, N>{};
@@ -529,13 +531,14 @@ public:
 
    /**
     * @brief Read N data frames from the SPI device.
+    * @tparam N The number of data frames to read.
     * @param repeated_tx_data A TX data frame to repeatedly write.
     * @return An array of the RX data.
     * @note The type for the data read is deduced from @p repeated_tx_data, so, for example, you
     * must pass std::uint8_t{0xFF} to read 8-bit data frames.
     */
    template <std::size_t N, spi_data_frame T>
-   static auto read_n(T repeated_tx_data) noexcept -> std::array<T, N>
+   static auto read(T repeated_tx_data) noexcept -> std::array<T, N>
    {
       auto result = std::array<T, N>{};
       transfer(std::views::repeat(repeated_tx_data, N), std::ranges::begin(result));
