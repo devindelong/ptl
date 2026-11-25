@@ -11,7 +11,7 @@
 
 #include "ptl/bit.hpp"
 #include "ptl/gpio/constants.hpp"
-#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_irq.hpp"
 #include "ptl/gpio/gpio_pad.hpp"
 #include "ptl/gpio/gpio_pad_group.hpp"

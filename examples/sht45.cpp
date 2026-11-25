@@ -8,7 +8,7 @@
  */
 
 #include "ptl/devices/i2c/sht45.hpp"
-#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_group.hpp"
 #include "ptl/i2c/i2c.hpp"
 

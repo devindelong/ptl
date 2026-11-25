@@ -8,12 +8,11 @@
  */
 
 #include "ptl/gpio/gpio.hpp"
-#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_group.hpp"
 #include "ptl/gpio/scoped_gpio.hpp"
 #include "ptl/spi/spi.hpp"
 
-#include <boards/sparkfun_thingplus_rp2350.h>
 #include <pico/stdlib.h>
 #include <pico/time.h>
 

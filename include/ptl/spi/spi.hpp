@@ -9,18 +9,17 @@
 
 #pragma once
 
+#include "ptl/register/address.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/spi/basic_spi.hpp"
 #include "ptl/system.hpp"
 
 #include <hardware/clocks.h>
-#include <hardware/regs/addressmap.h>
 #include <hardware/structs/spi.h>
 
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
-#include <type_traits>
 #include <utility>
 
 namespace ptl
@@ -101,33 +100,6 @@ struct SpiConfig
  */
 template <std::size_t Index>
 concept valid_spi_index = std::cmp_less(Index, system::num_spis);
-
-/**
- * @brief Gets the register block base address of an SPI instance.
- *
- * Only SPI0 and SPI1 are specialized, so any other index fails to compile.
- *
- * @tparam Index The SPI instance number.
- */
-template <std::size_t Index>
-struct SpiHardwareAddress;
-
-template <>
-struct SpiHardwareAddress<0> : std::integral_constant<std::uintptr_t, SPI0_BASE>
-{
-};
-
-template <>
-struct SpiHardwareAddress<1> : std::integral_constant<std::uintptr_t, SPI1_BASE>
-{
-};
-
-/**
- * @brief The register block base address of an SPI instance.
- * @tparam Index The SPI instance number.
- */
-template <std::size_t Index>
-inline constexpr auto SpiHardwareAddress_v = SpiHardwareAddress<Index>::value;
 
 /**
  * @brief An SPI controller (master).

@@ -8,12 +8,23 @@
  */
 #pragma once
 
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_group.hpp"
 
 #include <cstddef>
 
 namespace ptl
 {
+
+/**
+ * @brief What a scoped GPIO does to its pins at the start and end of the scope.
+ */
+enum class ScopedGpioAction
+{
+   toggle, ///< Invert the pins at the start and invert them back at the end
+   high,   ///< Drive the pins high at the start and low at the end
+   low,    ///< Drive the pins low at the start and high at the end
+};
 
 namespace detail
 {
@@ -28,16 +39,6 @@ concept has_gpio_outputs = requires {
    T::toggle_output();
 };
 } // namespace detail
-
-/**
- * @brief What a scoped GPIO does to its pins at the start and end of the scope.
- */
-enum class ScopedGpioAction
-{
-   toggle, ///< Invert the pins at the start and invert them back at the end
-   high,   ///< Drive the pins high at the start and low at the end
-   low,    ///< Drive the pins low at the start and high at the end
-};
 
 /**
  * @brief Changes GPIO outputs for the lifetime of a scope.

@@ -14,12 +14,12 @@
 #include "ptl/i2c/i2c_enums.hpp"
 #include "ptl/i2c/i2c_error.hpp"
 #include "ptl/i2c/i2c_timing.hpp"
+#include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 
 #include <hardware/clocks.h>
-#include <hardware/regs/addressmap.h>
 #include <hardware/structs/i2c.h>
 
 #include <array>
@@ -31,38 +31,10 @@
 #include <ranges>
 #include <span>
 #include <tuple>
-#include <type_traits>
 #include <utility>
 
 namespace ptl
 {
-
-/**
- * @brief Gets the register block base address of an I2C instance.
- *
- * Only I2C0 and I2C1 are specialized, so any other index fails to compile.
- *
- * @tparam Index The I2C instance number.
- */
-template <std::size_t Index>
-struct I2cHardwareAddress;
-
-template <>
-struct I2cHardwareAddress<0> : std::integral_constant<std::uintptr_t, I2C0_BASE>
-{
-};
-
-template <>
-struct I2cHardwareAddress<1> : std::integral_constant<std::uintptr_t, I2C1_BASE>
-{
-};
-
-/**
- * @brief The register block base address of an I2C instance.
- * @tparam Index The I2C instance number.
- */
-template <std::size_t Index>
-inline constexpr auto I2cHardwareAddress_v = I2cHardwareAddress<Index>::value;
 
 /**
  * @brief Checks if the I2C index is within the valid range.

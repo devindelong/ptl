@@ -12,7 +12,7 @@
 #include "ptl/gpio/constants.hpp"
 #include "ptl/gpio/gpio.hpp"
 #include "ptl/gpio/gpio_coprocessor.hpp"
-#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_group.hpp"
 #include "ptl/gpio/gpio_irq.hpp"
 #include "ptl/gpio/gpio_pad.hpp"

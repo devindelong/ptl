@@ -9,7 +9,7 @@
 #pragma once
 
 #include "ptl/bit.hpp"
-#include "ptl/gpio/gpio_function.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_irq.hpp"
 #include "ptl/gpio/gpio_pad.hpp"
 #include "ptl/gpio/gpio_traits.hpp"
@@ -29,24 +29,6 @@
 
 namespace ptl
 {
-
-/**
- * @brief Direction of a GPIO under SIO control.
- */
-enum class GpioDirection : bool
-{
-   input = false, ///< Output driver off; the pin can be read
-   output = true  ///< Output driver on; the pin drives the output level
-};
-
-/**
- * @brief Output level of a GPIO under SIO control.
- */
-enum class GpioOutput : bool
-{
-   low = 0, ///< Drive low
-   high = 1 ///< Drive high
-};
 
 /**
  * @brief Compile-time interface to a single bank 0 GPIO.

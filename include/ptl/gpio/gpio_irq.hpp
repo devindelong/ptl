@@ -10,6 +10,7 @@
 
 #include "ptl/bit.hpp"
 #include "ptl/gpio/constants.hpp"
+#include "ptl/gpio/gpio_enums.hpp"
 #include "ptl/gpio/gpio_traits.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/system.hpp"
@@ -27,75 +28,6 @@
 
 namespace ptl
 {
-
-/**
- * @brief GPIO interrupt events. Combine them with @c |.
- *
- * Edge events are latched in hardware until they are acknowledged. The interrupt dispatcher
- * acknowledges them before calling the callback. Level events cannot be acknowledged: they stay
- * active, and keep the interrupt firing, for as long as the pin holds the level. A callback for
- * a level event must disable that event or remove the level before returning.
- */
-enum class GpioIrqEvent : std::uint32_t
-{
-   none = 0,                                             ///< No events
-   level_low = IO_BANK0_INTR0_GPIO0_LEVEL_LOW_BITS,      ///< Pin is low
-   level_high = IO_BANK0_INTR0_GPIO0_LEVEL_HIGH_BITS,    ///< Pin is high
-   edge_fall = IO_BANK0_INTR0_GPIO0_EDGE_LOW_BITS,       ///< Pin went from high to low
-   edge_rise = IO_BANK0_INTR0_GPIO0_EDGE_HIGH_BITS,      ///< Pin went from low to high
-   edge_any = edge_fall | edge_rise,                     ///< Either edge
-   all = level_low | level_high | edge_fall | edge_rise, ///< Every event
-};
-
-[[nodiscard]] constexpr auto operator|(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
-   -> GpioIrqEvent
-{
-   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) | std::to_underlying(rhs));
-}
-
-[[nodiscard]] constexpr auto operator&(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
-   -> GpioIrqEvent
-{
-   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) & std::to_underlying(rhs));
-}
-
-[[nodiscard]] constexpr auto operator^(GpioIrqEvent lhs, GpioIrqEvent rhs) noexcept
-   -> GpioIrqEvent
-{
-   return static_cast<GpioIrqEvent>(std::to_underlying(lhs) ^ std::to_underlying(rhs));
-}
-
-/// Complement within the four event bits.
-[[nodiscard]] constexpr auto operator~(GpioIrqEvent value) noexcept -> GpioIrqEvent
-{
-   return value ^ GpioIrqEvent::all;
-}
-
-constexpr auto operator|=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
-{
-   return lhs = lhs | rhs;
-}
-
-constexpr auto operator&=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
-{
-   return lhs = lhs & rhs;
-}
-
-constexpr auto operator^=(GpioIrqEvent& lhs, GpioIrqEvent rhs) noexcept -> GpioIrqEvent&
-{
-   return lhs = lhs ^ rhs;
-}
-
-/**
- * @brief Checks whether @p events contains any of the events in @p mask.
- * @param events The events to check.
- * @param mask The events to look for.
- * @return True if at least one event in @p mask is set in @p events.
- */
-[[nodiscard]] constexpr auto has_any(GpioIrqEvent events, GpioIrqEvent mask) noexcept -> bool
-{
-   return (events & mask) != GpioIrqEvent::none;
-}
 
 /**
  * @brief GPIO interrupt callback.
