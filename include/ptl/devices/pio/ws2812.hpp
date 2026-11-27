@@ -1,10 +1,3 @@
-// ws2812.hpp — the on-board RGB LED of the SparkFun Thing Plus RP2350.
-//
-// The board has no plain GPIO user LED: the blue STAT LED hangs off the RM2
-// module's GPIO0 (so it needs the cyw43 stack), and the only directly driveable
-// indicator is a single WS2812 whose DATA IN is on RP2350 GPIO14 —
-// PICO_DEFAULT_WS2812_PIN in the board header.
-//
 // The PIO program lives in pio/ws2812.pio; the ptl library generates
 // ws2812.pio.h from it and links hardware_pio, so linking ptl is all that is
 // needed.

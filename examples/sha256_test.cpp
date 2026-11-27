@@ -7,19 +7,23 @@
  * @author Devin DeLong
  */
 
-#include "ptl/sha256.hpp"
-
 #include <pico/stdlib.h>
+
+#include <cstdio>
+
+// Hashes the FIPS 180-4 / NIST example messages on the SHA-256 accelerator and checks the
+// digests, once a second. Output goes to USB stdio. The accelerator is only on RP2350; on other
+// chips this just says so, once a second.
+
+constexpr auto TIME_DELAY_MS = 1000;
+
+#if PICO_RP2350
+
+#include "ptl/sha256.hpp"
 
 #include <array>
 #include <cstdint>
-#include <cstdio>
 #include <string_view>
-
-// Hashes the FIPS 180-4 / NIST example messages on the SHA-256 accelerator and checks the
-// digests, once a second. Output goes to USB stdio.
-
-constexpr auto TIME_DELAY_MS = 1000;
 
 using Sha256 = ptl::Sha256;
 
@@ -128,3 +132,18 @@ int main()
       sleep_ms(TIME_DELAY_MS);
    }
 }
+
+#else
+
+int main()
+{
+   stdio_init_all();
+
+   while (true)
+   {
+      std::printf("The SHA-256 accelerator is only available on RP2350\n");
+      sleep_ms(TIME_DELAY_MS);
+   }
+}
+
+#endif

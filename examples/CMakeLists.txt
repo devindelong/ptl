@@ -23,7 +23,6 @@ foreach(SOURCE ${PICO_EXAMPLE_SOURCES})
   target_link_libraries(${SOURCE_NAME}
     pico_stdlib
     hardware_pio
-    pico_cyw43_arch_none
     ${PTL_LIBRARY})
   target_compile_features(${SOURCE_NAME} PRIVATE ${PICO_ONE_CXX_VERSION})
 

@@ -128,7 +128,8 @@ public:
    static auto wait_ready() noexcept -> void
    {
       while (not ready())
-         ;
+      {
+      }
    }
 
    /**
@@ -473,7 +474,8 @@ public:
    [[nodiscard]] static auto read_fifo() noexcept -> Expected<std::uint16_t>
    {
       while (fifo_empty())
-         ;
+      {
+      }
       return from_fifo_(hw().fifo);
    }
 

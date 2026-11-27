@@ -411,9 +411,11 @@ public:
    static auto transfer(T tx_value, T& rx_value) noexcept -> void
    {
       while (not try_write(tx_value))
-         ;
+      {
+      }
       while (not try_read(rx_value))
-         ;
+      {
+      }
    }
 
    /**

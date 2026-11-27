@@ -16,8 +16,6 @@
 
 #include <cstdio>
 
-// #include "pico/cyw43_arch.h"
-
 constexpr auto TIME_MEASURE_MS = 20;
 // The SHT45 datasheet gives a maximum soft reset time of 1ms.
 constexpr auto TIME_RESET_MS = 1;

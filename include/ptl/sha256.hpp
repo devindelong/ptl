@@ -416,9 +416,14 @@ private:
     * word; it then stays ready until the 16th word completes the block. Does not change
     * byte_length_; the callers count the message bytes themselves.
     *
+    * Not inlined: it has several callers, and an inlined copy would run the same instructions
+    * (the WDATA writes are volatile, and the data is only known at run time), so one shared
+    * copy saves flash and XIP cache for the cost of a call per block.
+    *
     * @param block The block's bytes, in message order. Need not be word-aligned.
     */
-   static auto write_block_(std::span<const std::byte, block_size> block) noexcept -> void
+   [[gnu::noinline]] static auto write_block_(std::span<const std::byte, block_size> block) noexcept
+      -> void
    {
       wait_ready_();
 
