@@ -15,8 +15,6 @@
 
 namespace ptl
 {
-// Needs to go somewhere else.
-#define PTL_TIME_CRITICAL_SECTION(cls, name) [[gnu::section(".time_critical.ptl_" #cls "_" #name)]]
 
 namespace detail
 {

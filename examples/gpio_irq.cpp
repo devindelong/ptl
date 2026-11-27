@@ -11,8 +11,13 @@
 //
 // First runs a self-test that forces an interrupt on the button pin, so the dispatcher can be
 // checked without any wiring. Then counts presses of a button wired from GPIO 14 to ground.
+//
+// The callbacks are placed in RAM with PTL_TIME_CRITICAL_SECTION, like ptl's interrupt handler,
+// so an interrupt never waits on a flash (XIP) cache miss. The handler calls them through a
+// function pointer, so they cannot be inlined back into flash code.
 
 #include "ptl/gpio/gpio.hpp"
+#include "ptl/sections.hpp"
 
 #include <pico/stdlib.h>
 
@@ -26,6 +31,7 @@ using event = ptl::GpioIrqEvent;
 volatile unsigned forced_calls = 0;
 volatile unsigned button_presses = 0;
 
+PTL_TIME_CRITICAL_SECTION(gpio_irq_example, on_forced)
 void on_forced(std::size_t, event, void*)
 {
    // Forced events cannot be acknowledged, so stop forcing or this fires again on return.
@@ -33,6 +39,7 @@ void on_forced(std::size_t, event, void*)
    forced_calls = forced_calls + 1;
 }
 
+PTL_TIME_CRITICAL_SECTION(gpio_irq_example, on_button)
 void on_button(std::size_t, event events, void*)
 {
    if (ptl::has_any(events, event::edge_fall))

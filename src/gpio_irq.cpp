@@ -8,6 +8,7 @@
  */
 
 #include "ptl/gpio/gpio_irq.hpp"
+#include "ptl/sections.hpp"
 
 #include <hardware/irq.h>
 
