@@ -9,21 +9,23 @@
 
 #pragma once
 
+#include "ptl/type_traits.hpp"
+
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
+#include <string_view>
 #include <type_traits>
 
 namespace ptl
 {
 
 template <typename T>
-concept byte_representable = std::same_as<std::remove_cv_t<T>, std::byte> ||
-                             std::same_as<std::remove_cv_t<T>, std::uint8_t> ||
-                             std::same_as<std::remove_cv_t<T>, unsigned char>;
+concept byte_representable = any_of<std::remove_cvref_t<T>, std::byte, std::uint8_t, unsigned char>;
 
 template <typename T>
 concept integral_or_enum = std::integral<T> or std::is_enum_v<T>;
@@ -110,6 +112,32 @@ template <typename T>
    requires std::is_trivially_copyable_v<T>
 {
    return std::bit_cast<ByteArray<sizeof(T)>>(value);
+}
+
+/**
+ * @brief Views the characters of a string as bytes.
+ *
+ * A string literal passed directly converts to a std::string_view, so its terminating null is not
+ * included.
+ *
+ * @param str The string to view. The returned span refers to its characters.
+ * @return A view of the string's characters as bytes.
+ */
+[[nodiscard]] inline auto as_bytes(std::string_view str) noexcept -> std::span<const std::byte>
+{
+   return std::as_bytes(std::span{str});
+}
+
+/**
+ * @brief Views the elements of a span as bytes. Forwards to std::as_bytes.
+ *
+ * @param s The span to view.
+ * @return A view of the span's elements as bytes, with a static extent if @p s has one.
+ */
+template <typename T, std::size_t N>
+[[nodiscard]] auto as_bytes(std::span<T, N> s) noexcept
+{
+   return std::as_bytes(s);
 }
 
 /**
