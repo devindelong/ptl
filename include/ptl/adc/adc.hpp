@@ -10,13 +10,12 @@
 
 #include "ptl/adc/adc_enums.hpp"
 #include "ptl/adc/basic_adc.hpp"
+#include "ptl/clocks.hpp"
 #include "ptl/gpio/gpio.hpp"
 #include "ptl/gpio/gpio_pad.hpp"
 #include "ptl/register/address.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
-
-#include <hardware/clocks.h>
 
 #include <algorithm>
 #include <cassert>
@@ -143,7 +142,7 @@ public:
     */
    static auto set_sample_rate(std::uint32_t rate_hz) noexcept -> std::uint32_t
    {
-      const auto clock_freq = clock_get_hz(clk_adc);
+      const auto clock_freq = clock_frequency_();
       Base::set_clock_divider(calc_divider_(rate_hz, clock_freq));
       return calc_sample_rate_(clock_freq, Base::clock_divider());
    }
@@ -154,7 +153,7 @@ public:
     */
    [[nodiscard]] static auto sample_rate() noexcept -> std::uint32_t
    {
-      return calc_sample_rate_(clock_get_hz(clk_adc), Base::clock_divider());
+      return calc_sample_rate_(clock_frequency_(), Base::clock_divider());
    }
 
    /**
@@ -208,6 +207,19 @@ public:
    }
 
 private:
+   /**
+    * @brief Gets the frequency of clk_adc, which clocks the ADC.
+    *
+    * The SDK runs clk_adc from the crystal and PLLs, so its frequency is always known. It is
+    * unknown only if something switched it to the ROSC or a GPIN pin.
+    */
+   [[nodiscard]] static auto clock_frequency_() noexcept -> std::uint32_t
+   {
+      const auto hz = Clocks::frequency(ClockGenerator::adc);
+      assert(hz.has_value());
+      return hz.value_or(0);
+   }
+
    /**
     * @brief The sample rate a divider gives: one conversion every max(96, 1 + divider / 256)
     * cycles.

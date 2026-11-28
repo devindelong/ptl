@@ -10,6 +10,7 @@
 
 #include "ptl/bit.hpp"
 #include "ptl/chrono.hpp"
+#include "ptl/clocks.hpp"
 #include "ptl/i2c/basic_i2c.hpp"
 #include "ptl/i2c/i2c_enums.hpp"
 #include "ptl/i2c/i2c_error.hpp"
@@ -19,10 +20,10 @@
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 
-#include <hardware/clocks.h>
 #include <hardware/structs/i2c.h>
 
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
@@ -218,8 +219,7 @@ public:
          return std::unexpected(I2cError{.code = I2cErrorCode::timeout});
       }
 
-      // The I2C block is clocked from clk_sys.
-      const auto result = write_scl_timing_(baudrate, clock_get_hz(clk_sys));
+      const auto result = write_scl_timing_(baudrate, clock_frequency_());
       Base::enable();
       return result;
    }
@@ -231,7 +231,7 @@ public:
    [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
       return i2c_timing::actual_baudrate(
-         clock_get_hz(clk_sys), hw().fs_scl_lcnt, hw().fs_scl_hcnt, Base::spike_filter());
+         clock_frequency_(), hw().fs_scl_lcnt, hw().fs_scl_hcnt, Base::spike_filter());
    }
 
    // ------------------------------------------------------------------------------------
@@ -489,6 +489,19 @@ public:
    }
 
 private:
+   /**
+    * @brief Gets the frequency of clk_sys, which clocks the I2C block.
+    *
+    * The SDK runs clk_sys from the crystal and PLLs, so its frequency is always known. It is
+    * unknown only if something switched it to the ROSC or a GPIN pin.
+    */
+   [[nodiscard]] static auto clock_frequency_() noexcept -> std::uint32_t
+   {
+      const auto hz = Clocks::frequency(ClockGenerator::sys);
+      assert(hz.has_value());
+      return hz.value_or(0);
+   }
+
    [[nodiscard]] static auto hw() noexcept -> i2c_hw_t& { return Base::hw(); }
 
    // Builds the IC_DATA_CMD value for one data command.
@@ -662,5 +675,9 @@ private:
       return true;
    }
 };
+
+/// Aliases for each I2c instance.
+using I2c0 = I2c<0>;
+using I2c1 = I2c<1>;
 
 } // namespace ptl

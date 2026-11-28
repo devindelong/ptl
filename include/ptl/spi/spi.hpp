@@ -9,12 +9,12 @@
 
 #pragma once
 
+#include "ptl/clocks.hpp"
 #include "ptl/register/address.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/spi/basic_spi.hpp"
 #include "ptl/system.hpp"
 
-#include <hardware/clocks.h>
 #include <hardware/structs/spi.h>
 
 #include <algorithm>
@@ -175,7 +175,7 @@ public:
    {
       auto prescale = hw().cpsr;
       auto scr = (hw().cr0 & SPI_SSPCR0_SCR_BITS) >> SPI_SSPCR0_SCR_LSB;
-      return calc_baudrate_(clock_get_hz(clk_peri), prescale, scr);
+      return calc_baudrate_(clock_frequency_(), prescale, scr);
    }
 
    /**
@@ -187,8 +187,7 @@ public:
     */
    static auto set_baudrate(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      // The SPI block is clocked from clk_peri.
-      const auto clock_freq = clock_get_hz(clk_peri);
+      const auto clock_freq = clock_frequency_();
       auto [prescale, scr] = calc_baudrate_dividers_(baudrate, clock_freq);
 
       hw().cpsr = prescale;
@@ -198,6 +197,19 @@ public:
    }
 
 private:
+   /**
+    * @brief Gets the frequency of clk_peri, which clocks the SPI block.
+    *
+    * The SDK runs clk_peri from the crystal and PLLs, so its frequency is always known. It is
+    * unknown only if something switched it to the ROSC or a GPIN pin.
+    */
+   [[nodiscard]] static auto clock_frequency_() noexcept -> std::uint32_t
+   {
+      const auto hz = Clocks::frequency(ClockGenerator::peri);
+      assert(hz.has_value());
+      return hz.value_or(0);
+   }
+
    [[nodiscard]] static auto hw() noexcept -> spi_hw_t& { return BasicSpiType::hw(); }
 
    [[nodiscard]] static constexpr auto

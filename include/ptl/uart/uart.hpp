@@ -8,13 +8,13 @@
  */
 #pragma once
 
+#include "ptl/clocks.hpp"
 #include "ptl/register/address.hpp"
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 #include "ptl/uart/basic_uart.hpp"
 #include "ptl/uart/uart_enums.hpp"
 
-#include <hardware/clocks.h>
 #include <hardware/structs/uart.h>
 
 #include <cassert>
@@ -145,7 +145,7 @@ public:
     */
    [[nodiscard]] static auto baudrate() noexcept -> std::uint32_t
    {
-      return calc_baudrate_(clock_get_hz(clk_peri), hw().ibrd, hw().fbrd);
+      return calc_baudrate_(clock_frequency_(), hw().ibrd, hw().fbrd);
    }
 
    /**
@@ -165,6 +165,19 @@ public:
    }
 
 private:
+   /**
+    * @brief Gets the frequency of clk_peri, which clocks the UART.
+    *
+    * The SDK runs clk_peri from the crystal and PLLs, so its frequency is always known. It is
+    * unknown only if something switched it to the ROSC or a GPIN pin.
+    */
+   [[nodiscard]] static auto clock_frequency_() noexcept -> std::uint32_t
+   {
+      const auto hz = Clocks::frequency(ClockGenerator::peri);
+      assert(hz.has_value());
+      return hz.value_or(0);
+   }
+
    [[nodiscard]] static auto hw() noexcept -> uart_hw_t& { return Base::hw(); }
 
    /**
@@ -173,8 +186,7 @@ private:
     */
    static auto write_baudrate_dividers_(std::uint32_t baudrate) noexcept -> std::uint32_t
    {
-      // The UART is clocked from clk_peri.
-      const auto clock_freq = clock_get_hz(clk_peri);
+      const auto clock_freq = clock_frequency_();
       const auto [ibrd, fbrd] = calc_baudrate_dividers_(baudrate, clock_freq);
 
       hw().ibrd = ibrd;
