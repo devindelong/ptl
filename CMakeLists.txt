@@ -55,6 +55,8 @@ set(PTL_LIBRARY ${CMAKE_PROJECT_NAME})
 add_custom_command(
   OUTPUT ${PTL_ROOT_PATH}/.clangd
   COMMAND ${PTL_SCRIPTS_PATH}/generate_clangd.sh ${CMAKE_CXX_COMPILER}
+  # Regenerate when the script changes, not only when .clangd is missing.
+  DEPENDS ${PTL_SCRIPTS_PATH}/generate_clangd.sh
   WORKING_DIRECTORY ${PTL_ROOT_PATH}
   COMMENT "Generating .clangd from compiler include paths"
   VERBATIM
@@ -66,6 +68,23 @@ add_custom_target(
 )
 
 set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_MAKE_CLEAN_FILES ${PTL_ROOT_PATH}/.clangd)
+
+# ------------------------------------------------------------------------------
+# Link compile_commands.json into the project root
+# ------------------------------------------------------------------------------
+
+# Tools that look for compile_commands.json by searching upward from a source file (such
+# as Emacs's beardbolt) only find it in the project root, not in build/<preset>. Point a
+# root link at this build's file, so it follows whichever preset was configured last. A
+# real file at that path is left alone; only a link (or nothing) is replaced.
+set(PTL_CCJ_LINK ${PTL_ROOT_PATH}/compile_commands.json)
+if (PROJECT_IS_TOP_LEVEL AND CMAKE_EXPORT_COMPILE_COMMANDS
+    AND NOT PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR
+    AND (IS_SYMLINK ${PTL_CCJ_LINK} OR NOT EXISTS ${PTL_CCJ_LINK}))
+  file(RELATIVE_PATH PTL_CCJ_TARGET ${PTL_ROOT_PATH} ${PROJECT_BINARY_DIR}/compile_commands.json)
+  file(CREATE_LINK ${PTL_CCJ_TARGET} ${PTL_CCJ_LINK} SYMBOLIC)
+  message(STATUS "compile_commands.json -> ${PTL_CCJ_TARGET}")
+endif()
 
 # ------------------------------------------------------------------------------
 # Traverse subdirectories

@@ -12,6 +12,9 @@
 # The build directory
 build/
 
+# Link to the configured build's compile_commands.json (made by CMakeLists.txt)
+/compile_commands.json
+
 # Prerequisites
 *.d
 
