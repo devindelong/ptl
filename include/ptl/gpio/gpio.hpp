@@ -610,4 +610,58 @@ private:
    }
 };
 
+/// Aliases for each GPIO, such as Gpio0 for Gpio<0>.
+using Gpio0 = Gpio<0>;
+using Gpio1 = Gpio<1>;
+using Gpio2 = Gpio<2>;
+using Gpio3 = Gpio<3>;
+using Gpio4 = Gpio<4>;
+using Gpio5 = Gpio<5>;
+using Gpio6 = Gpio<6>;
+using Gpio7 = Gpio<7>;
+using Gpio8 = Gpio<8>;
+using Gpio9 = Gpio<9>;
+using Gpio10 = Gpio<10>;
+using Gpio11 = Gpio<11>;
+using Gpio12 = Gpio<12>;
+using Gpio13 = Gpio<13>;
+using Gpio14 = Gpio<14>;
+using Gpio15 = Gpio<15>;
+using Gpio16 = Gpio<16>;
+using Gpio17 = Gpio<17>;
+using Gpio18 = Gpio<18>;
+using Gpio19 = Gpio<19>;
+using Gpio20 = Gpio<20>;
+using Gpio21 = Gpio<21>;
+using Gpio22 = Gpio<22>;
+using Gpio23 = Gpio<23>;
+using Gpio24 = Gpio<24>;
+using Gpio25 = Gpio<25>;
+using Gpio26 = Gpio<26>;
+using Gpio27 = Gpio<27>;
+using Gpio28 = Gpio<28>;
+using Gpio29 = Gpio<29>;
+
+#if NUM_BANK0_GPIOS > 30
+// GPIOs 30-47 exist only on RP2350B.
+using Gpio30 = Gpio<30>;
+using Gpio31 = Gpio<31>;
+using Gpio32 = Gpio<32>;
+using Gpio33 = Gpio<33>;
+using Gpio34 = Gpio<34>;
+using Gpio35 = Gpio<35>;
+using Gpio36 = Gpio<36>;
+using Gpio37 = Gpio<37>;
+using Gpio38 = Gpio<38>;
+using Gpio39 = Gpio<39>;
+using Gpio40 = Gpio<40>;
+using Gpio41 = Gpio<41>;
+using Gpio42 = Gpio<42>;
+using Gpio43 = Gpio<43>;
+using Gpio44 = Gpio<44>;
+using Gpio45 = Gpio<45>;
+using Gpio46 = Gpio<46>;
+using Gpio47 = Gpio<47>;
+#endif // NUM_BANK0_GPIOS > 30
+
 } // namespace ptl

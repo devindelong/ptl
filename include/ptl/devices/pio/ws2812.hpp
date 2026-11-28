@@ -4,10 +4,10 @@
 
 #pragma once
 
+#include "ptl/timer.hpp"
 #include "ws2812.pio.h"
 
 #include <hardware/pio.h>
-#include <pico/time.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -150,7 +150,11 @@ class Ws2812
    Ws2812(const Ws2812&&) = delete;
    Ws2812& operator=(const Ws2812&&) = delete;
 
-   static auto latch() noexcept -> void { sleep_us(300); }
+   /**
+    * @brief Holds the data line low long enough (300 us) for the LEDs to latch the colors sent.
+    * @details Busy-waits on TIMER0, which ticks once per microsecond.
+    */
+   static auto latch() noexcept -> void { Timer<0>::busy_wait(300); }
 
    auto write(RgbwPixel const& color) const noexcept -> void
    {

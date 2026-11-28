@@ -230,4 +230,8 @@ private:
    }
 };
 
+/// Aliases for each Uart instance.
+using Uart0 = Uart<0>;
+using Uart1 = Uart<1>;
+
 } // namespace ptl

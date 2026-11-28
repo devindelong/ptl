@@ -21,11 +21,11 @@
 #define RFM95_REG_VERSION 0x42
 #define RFM95_EXPECTED_VERSION 0x12
 
-using Spi = ptl::Spi<0>;
+using Spi = ptl::Spi0;
 using SpiPins =
    ptl::GpioGroup<PICO_DEFAULT_SPI_TX_PIN, PICO_DEFAULT_SPI_RX_PIN, PICO_DEFAULT_SPI_SCK_PIN>;
-using SpiCsPin = ptl::Gpio<12>;
-using SpiRstPin = ptl::Gpio<11>;
+using SpiCsPin = ptl::Gpio12;
+using SpiRstPin = ptl::Gpio11;
 
 auto init_pins() noexcept -> void
 {

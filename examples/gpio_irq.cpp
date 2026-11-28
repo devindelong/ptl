@@ -25,7 +25,7 @@
 
 namespace
 {
-using button = ptl::Gpio<14>;
+using button = ptl::Gpio14;
 using event = ptl::GpioIrqEvent;
 
 volatile unsigned forced_calls = 0;

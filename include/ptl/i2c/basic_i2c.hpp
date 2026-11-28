@@ -9,6 +9,7 @@
 #pragma once
 
 #include "ptl/i2c/i2c_enums.hpp"
+#include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 
 #include <hardware/structs/i2c.h>
@@ -435,5 +436,9 @@ private:
       [[maybe_unused]] const auto value = reg;
    }
 };
+
+/// Aliases for the register-level interface of each I2c instance.
+using BasicI2c0 = BasicI2c<I2cHardwareAddress_v<0>>;
+using BasicI2c1 = BasicI2c<I2cHardwareAddress_v<1>>;
 
 } // namespace ptl

@@ -9,7 +9,8 @@
 
 #pragma once
 
-#include <pico/time.h>
+#include "ptl/register/address.hpp"
+#include "ptl/timer/basic_timer.hpp"
 
 #include <chrono>
 #include <concepts>
@@ -61,7 +62,9 @@ template <typename T>
 concept chrono_duration = detail::chrono_duration_impl<std::remove_cvref_t<T>>;
 
 /**
- * @brief Clock that counts microseconds since boot, read from the Pico SDK's system timer.
+ * @brief Clock that counts microseconds since boot, read from TIMER0.
+ *
+ * TIMER0 is the counter the SDK's sleep_ms() and time_us_64() use, so this clock agrees with them.
  *
  * Meets the standard Clock requirements, so its time points and durations work with
  * std::chrono. The representation is signed, so subtracting a later time point from an earlier
@@ -83,28 +86,11 @@ struct AbsoluteClock
     */
    [[nodiscard]] static auto now() noexcept -> time_point
    {
-      return time_point{duration{static_cast<rep>(time_us_64())}};
+      return time_point{duration{static_cast<rep>(Timer0::now())}};
    }
 
-   /**
-    * @brief Converts a time point to the Pico SDK's absolute_time_t.
-    * @param tp The time point. Must not be before boot.
-    * @return The same time as an absolute_time_t.
-    */
-   [[nodiscard]] static auto to_absolute_time_t(time_point tp) noexcept -> absolute_time_t
-   {
-      return from_us_since_boot(static_cast<std::uint64_t>(tp.time_since_epoch().count()));
-   }
-
-   /**
-    * @brief Converts a Pico SDK absolute_time_t to a time point.
-    * @param t The absolute time.
-    * @return The same time as a time point.
-    */
-   [[nodiscard]] static auto from_absolute_time_t(absolute_time_t t) noexcept -> time_point
-   {
-      return time_point{duration{static_cast<rep>(to_us_since_boot(t))}};
-   }
+private:
+   using Timer0 = BasicTimer<TimerHardwareAddress_v<0>>;
 };
 
 static_assert(std::chrono::is_clock_v<AbsoluteClock>);

@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/uart/uart_enums.hpp"
 
@@ -612,5 +613,9 @@ private:
       return static_cast<std::byte>(reg & UART_UARTDR_DATA_BITS);
    }
 };
+
+/// Aliases for the register-level interface of each Uart instance.
+using BasicUart0 = BasicUart<UartHardwareAddress_v<0>>;
+using BasicUart1 = BasicUart<UartHardwareAddress_v<1>>;
 
 } // namespace ptl

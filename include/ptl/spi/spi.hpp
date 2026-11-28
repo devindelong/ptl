@@ -237,4 +237,8 @@ private:
    }
 };
 
+/// Aliases for each Spi instance.
+using Spi0 = Spi<0>;
+using Spi1 = Spi<1>;
+
 } // namespace ptl

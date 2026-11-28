@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/system.hpp"
 #include "ptl/timer/timer_enums.hpp"
@@ -378,5 +379,11 @@ private:
    template <std::size_t Alarm>
    static constexpr auto alarm_bit_ = std::uint32_t{1} << Alarm;
 };
+
+/// Aliases for the register-level interface of each Timer instance.
+using BasicTimer0 = BasicTimer<TimerHardwareAddress_v<0>>;
+#if NUM_GENERIC_TIMERS > 1 // TIMER1 exists only on RP2350.
+using BasicTimer1 = BasicTimer<TimerHardwareAddress_v<1>>;
+#endif // NUM_GENERIC_TIMERS > 1
 
 } // namespace ptl

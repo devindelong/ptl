@@ -10,6 +10,7 @@
 #pragma once
 
 #include "ptl/iterator/null_inserter.hpp"
+#include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/spi/spi_enums.hpp"
 
@@ -574,5 +575,9 @@ private:
       return static_cast<T>(reg);
    }
 };
+
+/// Aliases for the register-level interface of each Spi instance.
+using BasicSpi0 = BasicSpi<SpiHardwareAddress_v<0>>;
+using BasicSpi1 = BasicSpi<SpiHardwareAddress_v<1>>;
 
 } // namespace ptl

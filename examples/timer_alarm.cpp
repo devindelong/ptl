@@ -22,9 +22,9 @@
 constexpr auto ALARM_TICKS = std::uint32_t{500'000}; // 500 ms at 1 MHz
 
 #if PICO_RP2350
-using Timer = ptl::Timer<1>;
+using Timer = ptl::Timer1;
 #else
-using Timer = ptl::Timer<0>;
+using Timer = ptl::Timer0;
 #endif
 constexpr auto Alarm = std::size_t{0};
 

@@ -21,7 +21,7 @@
 
 constexpr auto TIME_DELAY_MS = 1000;
 
-using Uart = ptl::Uart<0>;
+using Uart = ptl::Uart0;
 
 int main()
 {

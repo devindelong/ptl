@@ -85,4 +85,10 @@ public:
    static auto deinit() noexcept -> void { Reset::hold(); }
 };
 
+/// Aliases for each Timer instance.
+using Timer0 = Timer<0>;
+#if NUM_GENERIC_TIMERS > 1 // TIMER1 exists only on RP2350.
+using Timer1 = Timer<1>;
+#endif // NUM_GENERIC_TIMERS > 1
+
 } // namespace ptl
