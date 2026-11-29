@@ -15,6 +15,7 @@
 #include "ptl/uart/basic_uart.hpp"
 #include "ptl/uart/uart_enums.hpp"
 
+#include <hardware/regs/intctrl.h>
 #include <hardware/structs/uart.h>
 
 #include <cassert>
@@ -97,6 +98,10 @@ class Uart : public BasicUart<UartHardwareAddress_v<Index>>
    static constexpr auto FBRD_MAX = std::uint32_t{0x3F};
 
 public:
+   /// The UART's interrupt line, for ptl::Irq. Every interrupt source raises it.
+   static constexpr auto irq = static_cast<std::uint32_t>(UART0_IRQ + Index);
+   static_assert(UART1_IRQ == UART0_IRQ + 1, "the UART interrupt numbers must be consecutive");
+
    /**
     * @brief Resets the UART and configures it.
     *

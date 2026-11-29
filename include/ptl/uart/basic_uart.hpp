@@ -362,6 +362,116 @@ public:
    }
 
    // ------------------------------------------------------------------------------------
+   // Interrupts
+   //
+   // All the sources are ORed into the UART's interrupt line, Uart::irq. Install a handler on
+   // that line with ptl::Irq, then enable the sources here.
+   //
+   // receive is raised when the RX FIFO reaches its trigger level (half full at reset; with the
+   // FIFOs off, any byte) and clears once the handler reads below it. receive_timeout catches
+   // the bytes left under the trigger level once the line goes quiet.
+   //
+   // transmit is raised by a transition, not a level: it is set when queued data drains to the
+   // TX FIFO's trigger level (half full at reset), not when the interrupt is enabled with the
+   // FIFO already empty. So write the first data, then enable it; refill the FIFO in the handler,
+   // and disable it once the last data is queued.
+   //
+   // A lower RX level and a higher TX level react sooner, at the cost of more interrupts.
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Sets how full the RX FIFO gets before the receive interrupt triggers.
+    * @param level The fill level that triggers it. UartFifoLevel::half at reset.
+    */
+   static auto set_receive_trigger_level(UartFifoLevel level) noexcept -> void
+   {
+      write_register_masked(
+         hw().ifls, std::uint32_t{std::to_underlying(level)} << UART_UARTIFLS_RXIFLSEL_LSB,
+         UART_UARTIFLS_RXIFLSEL_BITS);
+   }
+
+   /**
+    * @brief Gets how full the RX FIFO gets before the receive interrupt triggers.
+    * @return The trigger level.
+    */
+   [[nodiscard]] static auto receive_trigger_level() noexcept -> UartFifoLevel
+   {
+      return static_cast<UartFifoLevel>(
+         (hw().ifls & UART_UARTIFLS_RXIFLSEL_BITS) >> UART_UARTIFLS_RXIFLSEL_LSB);
+   }
+
+   /**
+    * @brief Sets how far the TX FIFO drains before the transmit interrupt triggers.
+    * @param level The fill level that triggers it. UartFifoLevel::half at reset.
+    */
+   static auto set_transmit_trigger_level(UartFifoLevel level) noexcept -> void
+   {
+      write_register_masked(
+         hw().ifls, std::uint32_t{std::to_underlying(level)} << UART_UARTIFLS_TXIFLSEL_LSB,
+         UART_UARTIFLS_TXIFLSEL_BITS);
+   }
+
+   /**
+    * @brief Gets how far the TX FIFO drains before the transmit interrupt triggers.
+    * @return The trigger level.
+    */
+   [[nodiscard]] static auto transmit_trigger_level() noexcept -> UartFifoLevel
+   {
+      return static_cast<UartFifoLevel>(
+         (hw().ifls & UART_UARTIFLS_TXIFLSEL_BITS) >> UART_UARTIFLS_TXIFLSEL_LSB);
+   }
+
+   /**
+    * @brief Lets interrupt sources raise the UART's interrupt line. Off at reset.
+    * @param sources The sources to enable. Others keep their state.
+    */
+   static auto enable_interrupts(UartInterrupt sources) noexcept -> void
+   {
+      atomic_register_set(hw().imsc, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Stops interrupt sources from raising the UART's interrupt line.
+    * @param sources The sources to disable. Others keep their state.
+    */
+   static auto disable_interrupts(UartInterrupt sources) noexcept -> void
+   {
+      atomic_register_clear(hw().imsc, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Gets the enabled interrupt sources.
+    * @return The sources set in IMSC.
+    */
+   [[nodiscard]] static auto enabled_interrupts() noexcept -> UartInterrupt
+   {
+      return static_cast<UartInterrupt>(hw().imsc & std::to_underlying(UartInterrupt::all));
+   }
+
+   /**
+    * @brief Gets the enabled sources that are raised now, which are what is raising the line.
+    * @return The sources set in MIS.
+    */
+   [[nodiscard]] static auto pending_interrupts() noexcept -> UartInterrupt
+   {
+      return static_cast<UartInterrupt>(hw().mis & std::to_underlying(UartInterrupt::all));
+   }
+
+   /**
+    * @brief Clears interrupt sources.
+    *
+    * Every source can be cleared this way. The error sources and clear_to_send must be: nothing
+    * else clears them. receive, transmit and receive_timeout also clear themselves once the FIFO
+    * is read or filled.
+    *
+    * @param sources The sources to clear.
+    */
+   static auto clear_interrupts(UartInterrupt sources) noexcept -> void
+   {
+      hw().icr = std::to_underlying(sources & UartInterrupt::all);
+   }
+
+   // ------------------------------------------------------------------------------------
    // Status
    // ------------------------------------------------------------------------------------
 

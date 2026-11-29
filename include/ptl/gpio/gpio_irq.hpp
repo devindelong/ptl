@@ -15,6 +15,7 @@
 #include "ptl/register/atomic.hpp"
 #include "ptl/system.hpp"
 
+#include <hardware/regs/intctrl.h>
 #include <hardware/regs/io_bank0.h>
 #include <hardware/structs/io_bank0.h>
 #include <hardware/sync.h>
@@ -40,6 +41,16 @@ namespace ptl
  * @param context The pointer given when the callback was set.
  */
 using GpioIrqCallback = void (*)(std::size_t gpio, GpioIrqEvent events, void* context);
+
+/**
+ * @brief The one interrupt line every bank 0 GPIO shares (IO_IRQ_BANK0), for ptl::Irq.
+ *
+ * Its NVIC settings cover all GPIO interrupts on the calling core, not one pin, so
+ * Irq<gpio_bank0_irq>::set_priority() sets the priority of every GPIO's callback. ptl's GPIO
+ * handler owns the line and installs itself on the first GpioIrq::enable(), so calling
+ * Irq<gpio_bank0_irq>::set_handler() asserts.
+ */
+inline constexpr auto gpio_bank0_irq = static_cast<std::uint32_t>(IO_IRQ_BANK0);
 
 namespace detail
 {
@@ -122,9 +133,10 @@ protected:
  *
  * All GpioIrq types share one callback table and one IO_IRQ_BANK0 handler. The handler is
  * installed, and IO_IRQ_BANK0 is enabled in the calling core's NVIC, the first time enable() or
- * force() is called on that core. Do not also use the SDK's gpio_set_irq_callback() or
- * gpio_set_irq_enabled_with_callback(): the SDK's handler would acknowledge and dispatch the
- * same events.
+ * force() is called on that core. The handler claims the whole IO_IRQ_BANK0 line through
+ * ptl::Irq, so nothing else can handle GPIO interrupts: not the SDK's gpio_set_irq_callback() or
+ * gpio_add_raw_irq_handler(), and not the CYW43 Wi-Fi driver, which uses the latter. In a debug
+ * build, installing the handler asserts if the SDK already has one on the line.
  *
  * The interrupt enables are per core: enable() writes the calling core's enable registers, so
  * a GPIO's callback runs on the core that enabled its interrupt. Enable each GPIO's interrupt

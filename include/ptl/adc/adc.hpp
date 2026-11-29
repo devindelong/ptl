@@ -17,6 +17,8 @@
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 
+#include <hardware/regs/intctrl.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -77,6 +79,9 @@ class Adc : public BasicAdc<AdcHardwareAddress_v<0>>
    static constexpr auto DIVIDER_ONE = std::uint32_t{256};
 
 public:
+   /// The ADC's interrupt line, for ptl::Irq. The FIFO interrupt raises it.
+   static constexpr auto irq = static_cast<std::uint32_t>(ADC_IRQ_FIFO);
+
    /// The ADC reference voltage on most boards, in volts.
    static constexpr auto default_reference_volts = 3.3f;
 

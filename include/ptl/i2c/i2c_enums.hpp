@@ -8,7 +8,11 @@
  */
 #pragma once
 
+#include <hardware/platform_defs.h>
+#include <hardware/regs/i2c.h>
+
 #include <cstdint>
+#include <utility>
 
 namespace ptl
 {
@@ -67,5 +71,42 @@ enum class I2cErrorCode : std::uint8_t
    aborted,                  ///< The hardware aborted for another reason; see abort_source
    crc_check_failed,         ///< The data arrived but failed its CRC check; set by device drivers
 };
+
+/**
+ * @brief The I2C block's interrupt sources. Combine them with |.
+ *
+ * All of them are ORed into the block's one interrupt line (I2c::irq). The values are the bits of
+ * IC_INTR_MASK, IC_INTR_STAT and IC_RAW_INTR_STAT, which are the same on RP2040 and RP2350.
+ */
+enum class I2cInterrupt : std::uint16_t
+{
+   none = 0,                                               ///< No sources
+   receive_underflow = I2C_IC_INTR_MASK_M_RX_UNDER_BITS,   ///< Read from an empty RX FIFO
+   receive_overflow = I2C_IC_INTR_MASK_M_RX_OVER_BITS,     ///< Data arrived with the RX FIFO full
+   receive = I2C_IC_INTR_MASK_M_RX_FULL_BITS,              ///< RX FIFO above its threshold
+   transmit_overflow = I2C_IC_INTR_MASK_M_TX_OVER_BITS,    ///< Written to a full TX FIFO
+   transmit = I2C_IC_INTR_MASK_M_TX_EMPTY_BITS,            ///< TX FIFO at or below its threshold
+   read_request = I2C_IC_INTR_MASK_M_RD_REQ_BITS,          ///< Peripheral: a controller wants data
+   abort = I2C_IC_INTR_MASK_M_TX_ABRT_BITS,                ///< The transfer was aborted
+   receive_done = I2C_IC_INTR_MASK_M_RX_DONE_BITS,         ///< Peripheral: the controller NACKed
+   activity = I2C_IC_INTR_MASK_M_ACTIVITY_BITS,            ///< The block saw bus activity
+   stop_detected = I2C_IC_INTR_MASK_M_STOP_DET_BITS,       ///< A STOP was seen on the bus
+   start_detected = I2C_IC_INTR_MASK_M_START_DET_BITS,     ///< A START or RESTART was seen
+   general_call = I2C_IC_INTR_MASK_M_GEN_CALL_BITS,        ///< Peripheral: a general call arrived
+   restart_detected = I2C_IC_INTR_MASK_M_RESTART_DET_BITS, ///< Peripheral: a RESTART addressed it
+   all = receive_underflow | receive_overflow | receive | transmit_overflow | transmit |
+      read_request | abort | receive_done | activity | stop_detected | start_detected |
+      general_call | restart_detected, ///< Every source
+};
+
+[[nodiscard]] constexpr auto operator|(I2cInterrupt lhs, I2cInterrupt rhs) noexcept -> I2cInterrupt
+{
+   return static_cast<I2cInterrupt>(std::to_underlying(lhs) | std::to_underlying(rhs));
+}
+
+[[nodiscard]] constexpr auto operator&(I2cInterrupt lhs, I2cInterrupt rhs) noexcept -> I2cInterrupt
+{
+   return static_cast<I2cInterrupt>(std::to_underlying(lhs) & std::to_underlying(rhs));
+}
 
 } // namespace ptl

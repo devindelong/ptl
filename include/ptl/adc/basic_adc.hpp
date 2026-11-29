@@ -492,6 +492,11 @@ public:
 
    // ------------------------------------------------------------------------------------
    // Interrupt
+   //
+   // The ADC has one interrupt source: the FIFO holding at least its threshold of samples (see
+   // set_fifo()). It raises the ADC's interrupt line, Adc::irq. Install a handler on that line
+   // with ptl::Irq, then enable it here. It is a level that clears itself once the handler reads
+   // the FIFO below the threshold, so there is nothing to clear.
    // ------------------------------------------------------------------------------------
 
    /**
@@ -511,6 +516,15 @@ public:
    static auto disable_fifo_interrupt() noexcept -> void
    {
       atomic_register_clear(hw().inte, ADC_INTE_FIFO_BITS);
+   }
+
+   /**
+    * @brief Checks whether the FIFO interrupt is enabled.
+    * @return True if the INTE FIFO bit is set.
+    */
+   [[nodiscard]] static auto fifo_interrupt_enabled() noexcept -> bool
+   {
+      return static_cast<bool>(hw().inte & ADC_INTE_FIFO_BITS);
    }
 
    /**

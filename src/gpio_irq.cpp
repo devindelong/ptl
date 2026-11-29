@@ -8,9 +8,10 @@
  */
 
 #include "ptl/gpio/gpio_irq.hpp"
+#include "ptl/irq.hpp"
 #include "ptl/sections.hpp"
 
-#include <hardware/irq.h>
+#include <hardware/regs/intctrl.h>
 
 #include <ranges>
 #include <utility>
@@ -20,23 +21,14 @@ namespace ptl
 
 auto detail::GpioIrqBase::install_handler_() noexcept -> void
 {
-   // The vector table and shared handler list are common to both cores, so the handler is
-   // added once. If both cores make their first enable() at the same moment, it can be added
-   // twice; the second copy then finds nothing pending and returns.
-   static auto installed = false;
-   if (!installed)
-   {
-      installed = true;
-      irq_add_shared_handler(
-         IO_IRQ_BANK0, handle_irq_, PICO_SHARED_IRQ_HANDLER_DEFAULT_ORDER_PRIORITY);
-   }
+   using BankIrq = Irq<gpio_bank0_irq>;
 
-   // The NVIC is per core. irq_set_enabled() clears a pending interrupt before enabling, so
-   // only call it when the line is off.
-   if (!irq_is_enabled(IO_IRQ_BANK0))
-   {
-      irq_set_enabled(IO_IRQ_BANK0, true);
-   }
+   // The vector table is common to both cores, and set_handler() does nothing if the handler is
+   // already installed, so it is safe for each core to call this on its first enable().
+   BankIrq::set_handler(handle_irq_);
+
+   // The NVIC is per core.
+   BankIrq::enable();
 }
 
 PTL_TIME_CRITICAL_SECTION(GpioIrqBase, handle_irq)

@@ -17,6 +17,7 @@
 // function pointer, so they cannot be inlined back into flash code.
 
 #include "ptl/gpio/gpio.hpp"
+#include "ptl/irq.hpp"
 #include "ptl/sections.hpp"
 
 #include <pico/stdlib.h>
@@ -56,6 +57,10 @@ int main()
 
    button::init();
    button::set_pull(ptl::GpioPull::up);
+
+   // All bank 0 GPIOs share one interrupt line, so this sets the priority of every GPIO
+   // callback, not only the button's. High lets them preempt USB stdio's interrupts (normal).
+   ptl::Irq<ptl::gpio_bank0_irq>::set_priority(ptl::IrqPriority::high);
 
    // Self-test: the callback should run exactly once.
    button::set_irq_callback(on_forced);

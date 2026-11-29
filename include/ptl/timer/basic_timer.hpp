@@ -225,6 +225,10 @@ public:
    //
    // The SDK's default alarm pool, used by add_alarm_in_ms() and similar, owns alarm 3 of
    // TIMER0.
+   //
+   // Each alarm has its own interrupt line, Timer::alarm_irq<Alarm>. Install a handler on it
+   // with ptl::Irq, then enable_alarm_interrupt(). The flag stays set until clear_alarm(), so
+   // the handler must clear it, or it runs again as soon as it returns.
    // ------------------------------------------------------------------------------------
 
    /**
@@ -372,6 +376,46 @@ public:
    [[nodiscard]] static auto alarm_interrupt_enabled() noexcept -> bool
    {
       return static_cast<bool>(hw().inte & alarm_bit_<Alarm>);
+   }
+
+   /**
+    * @brief Checks whether an alarm is raising its interrupt line now: fired with its interrupt
+    * enabled, or forced.
+    * @tparam Alarm The alarm number, in the range [0, num_alarms).
+    * @return True if the alarm's INTS bit is set.
+    */
+   template <std::size_t Alarm>
+      requires valid_timer_alarm<Alarm>
+   [[nodiscard]] static auto alarm_interrupt_pending() noexcept -> bool
+   {
+      return static_cast<bool>(hw().ints & alarm_bit_<Alarm>);
+   }
+
+   /**
+    * @brief Raises an alarm's interrupt line as if it had fired, for testing a handler.
+    *
+    * The line stays raised until unforce_alarm_interrupt(), whether or not the alarm's interrupt
+    * is enabled; clear_alarm() does not lower it. A handler that can see a forced interrupt must
+    * unforce it before returning, or it runs again straight away.
+    *
+    * @tparam Alarm The alarm number, in the range [0, num_alarms).
+    */
+   template <std::size_t Alarm>
+      requires valid_timer_alarm<Alarm>
+   static auto force_alarm_interrupt() noexcept -> void
+   {
+      atomic_register_set(hw().intf, alarm_bit_<Alarm>);
+   }
+
+   /**
+    * @brief Stops forcing an alarm's interrupt line.
+    * @tparam Alarm The alarm number, in the range [0, num_alarms).
+    */
+   template <std::size_t Alarm>
+      requires valid_timer_alarm<Alarm>
+   static auto unforce_alarm_interrupt() noexcept -> void
+   {
+      atomic_register_clear(hw().intf, alarm_bit_<Alarm>);
    }
 
 private:

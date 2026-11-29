@@ -400,6 +400,123 @@ public:
    static auto clear_stop_detected() noexcept -> void { read_to_clear_(hw().clr_stop_det); }
 
    // ------------------------------------------------------------------------------------
+   // Interrupts
+   //
+   // All the sources are ORed into the block's interrupt line, I2c::irq. Install a handler on
+   // that line with ptl::Irq, then enable the sources here.
+   //
+   // Unlike the UART and SPI, most sources are enabled at reset (IC_INTR_MASK is 0x8ff).
+   // I2c::init() disables them all; call disable_interrupts(I2cInterrupt::all) yourself when
+   // using BasicI2c directly.
+   //
+   // receive and transmit follow the FIFO thresholds (set_receive_threshold(),
+   // set_transmit_threshold()) and clear themselves once the FIFO is read or filled. transmit
+   // stays raised while the TX FIFO is at or below its threshold, so enable it only while there
+   // are commands to queue. Every other source stays raised until clear_interrupts() clears it.
+   //
+   // I2c's blocking transfers (write_until(), read_until() and the rest) poll the raw status for
+   // abort and stop_detected and clear them themselves. Do not clear those sources from a
+   // handler while one of those transfers is running; use interrupts for transfers driven by the
+   // handler, or for peripheral mode.
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Lets interrupt sources raise the block's interrupt line.
+    * @param sources The sources to enable. Others keep their state.
+    */
+   static auto enable_interrupts(I2cInterrupt sources) noexcept -> void
+   {
+      atomic_register_set(hw().intr_mask, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Stops interrupt sources from raising the block's interrupt line.
+    * @param sources The sources to disable. Others keep their state.
+    */
+   static auto disable_interrupts(I2cInterrupt sources) noexcept -> void
+   {
+      atomic_register_clear(hw().intr_mask, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Gets the enabled interrupt sources.
+    * @return The sources set in IC_INTR_MASK.
+    */
+   [[nodiscard]] static auto enabled_interrupts() noexcept -> I2cInterrupt
+   {
+      return static_cast<I2cInterrupt>(hw().intr_mask & std::to_underlying(I2cInterrupt::all));
+   }
+
+   /**
+    * @brief Gets the enabled sources that are raised now, which are what is raising the line.
+    * @return The sources set in IC_INTR_STAT.
+    */
+   [[nodiscard]] static auto pending_interrupts() noexcept -> I2cInterrupt
+   {
+      return static_cast<I2cInterrupt>(hw().intr_stat & std::to_underlying(I2cInterrupt::all));
+   }
+
+   /**
+    * @brief Clears interrupt sources.
+    *
+    * Each source has its own read-to-clear register, and only those named are read. receive and
+    * transmit cannot be cleared this way, so they are ignored. Clearing abort also clears
+    * abort_source() and releases the TX FIFO, as clear_abort() does.
+    *
+    * @param sources The sources to clear.
+    */
+   static auto clear_interrupts(I2cInterrupt sources) noexcept -> void
+   {
+      const auto has = [sources](I2cInterrupt source)
+      { return (sources & source) != I2cInterrupt::none; };
+
+      if (has(I2cInterrupt::receive_underflow))
+      {
+         read_to_clear_(hw().clr_rx_under);
+      }
+      if (has(I2cInterrupt::receive_overflow))
+      {
+         read_to_clear_(hw().clr_rx_over);
+      }
+      if (has(I2cInterrupt::transmit_overflow))
+      {
+         read_to_clear_(hw().clr_tx_over);
+      }
+      if (has(I2cInterrupt::read_request))
+      {
+         read_to_clear_(hw().clr_rd_req);
+      }
+      if (has(I2cInterrupt::abort))
+      {
+         read_to_clear_(hw().clr_tx_abrt);
+      }
+      if (has(I2cInterrupt::receive_done))
+      {
+         read_to_clear_(hw().clr_rx_done);
+      }
+      if (has(I2cInterrupt::activity))
+      {
+         read_to_clear_(hw().clr_activity);
+      }
+      if (has(I2cInterrupt::stop_detected))
+      {
+         read_to_clear_(hw().clr_stop_det);
+      }
+      if (has(I2cInterrupt::start_detected))
+      {
+         read_to_clear_(hw().clr_start_det);
+      }
+      if (has(I2cInterrupt::general_call))
+      {
+         read_to_clear_(hw().clr_gen_call);
+      }
+      if (has(I2cInterrupt::restart_detected))
+      {
+         read_to_clear_(hw().clr_restart_det);
+      }
+   }
+
+   // ------------------------------------------------------------------------------------
    // DMA
    // ------------------------------------------------------------------------------------
 

@@ -15,6 +15,7 @@
 #include "ptl/spi/basic_spi.hpp"
 #include "ptl/system.hpp"
 
+#include <hardware/regs/intctrl.h>
 #include <hardware/structs/spi.h>
 
 #include <algorithm>
@@ -134,6 +135,10 @@ class Spi : public BasicSpi<SpiHardwareAddress_v<Index>>
    static constexpr auto POSTDIV_MAX = SCR_MAX + 1;
 
 public:
+   /// The SPI's interrupt line, for ptl::Irq. Every interrupt source raises it.
+   static constexpr auto irq = static_cast<std::uint32_t>(SPI0_IRQ + Index);
+   static_assert(SPI1_IRQ == SPI0_IRQ + 1, "the SPI interrupt numbers must be consecutive");
+
    /**
     * @brief Initializes the SPI module as a controller and configures it.
     * @detail This must be called once after boot.

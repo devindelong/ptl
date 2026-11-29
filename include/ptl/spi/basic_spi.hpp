@@ -182,6 +182,69 @@ public:
       return static_cast<bool>(hw().cr1 & SPI_SSPCR1_LBM_BITS);
    }
 
+   // ------------------------------------------------------------------------------------
+   // Interrupts
+   //
+   // The four sources are ORed into the SPI's interrupt line, Spi::irq. Install a handler on
+   // that line with ptl::Irq, then enable the sources here.
+   //
+   // receive and transmit are levels, not events: they stay raised for as long as the FIFO is
+   // past its halfway mark, and clear themselves once the handler reads or fills it. transmit is
+   // raised whenever the TX FIFO is half empty or less, which includes when it is idle, so
+   // enable it only while there is data to send and disable it once the last data is queued, or
+   // the handler runs over and over.
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Lets interrupt sources raise the SPI's interrupt line. Off at reset.
+    * @param sources The sources to enable. Others keep their state.
+    */
+   static auto enable_interrupts(SpiInterrupt sources) noexcept -> void
+   {
+      atomic_register_set(hw().imsc, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Stops interrupt sources from raising the SPI's interrupt line.
+    * @param sources The sources to disable. Others keep their state.
+    */
+   static auto disable_interrupts(SpiInterrupt sources) noexcept -> void
+   {
+      atomic_register_clear(hw().imsc, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Gets the enabled interrupt sources.
+    * @return The sources set in IMSC.
+    */
+   [[nodiscard]] static auto enabled_interrupts() noexcept -> SpiInterrupt
+   {
+      return static_cast<SpiInterrupt>(hw().imsc & std::to_underlying(SpiInterrupt::all));
+   }
+
+   /**
+    * @brief Gets the enabled sources that are raised now, which are what is raising the line.
+    * @return The sources set in MIS.
+    */
+   [[nodiscard]] static auto pending_interrupts() noexcept -> SpiInterrupt
+   {
+      return static_cast<SpiInterrupt>(hw().mis & std::to_underlying(SpiInterrupt::all));
+   }
+
+   /**
+    * @brief Clears the receive_timeout and receive_overrun interrupts.
+    *
+    * receive and transmit cannot be cleared this way, so they are ignored: they clear themselves
+    * once the FIFO is read or filled past its halfway mark.
+    *
+    * @param sources The sources to clear.
+    */
+   static auto clear_interrupts(SpiInterrupt sources) noexcept -> void
+   {
+      constexpr auto clearable = SpiInterrupt::receive_timeout | SpiInterrupt::receive_overrun;
+      hw().icr = std::to_underlying(sources & clearable);
+   }
+
    /**
     * @brief Lets the module drive its data output (TX) line in peripheral mode.
     *
@@ -365,6 +428,42 @@ public:
          return true;
       }
       return false;
+   }
+
+   /**
+    * @brief Writes a data frame to the TX FIFO, waiting for room, without reading the RX FIFO.
+    *
+    * Unlike write(), this leaves received data in the RX FIFO, for an interrupt handler or a
+    * later read to collect. It returns once the frame is queued, not once it is sent; see busy().
+    *
+    * Every frame sent also receives one. If nothing reads the RX FIFO, it fills after 8 frames
+    * and later frames are lost, setting the receive_overrun interrupt.
+    *
+    * @param value The data frame to write.
+    */
+   template <spi_data_frame T>
+   static auto send(T value) noexcept -> void
+   {
+      while (not try_write(value))
+      {
+      }
+   }
+
+   /**
+    * @brief Writes data frames to the TX FIFO, waiting for room, without reading the RX FIFO.
+    *
+    * See send(T) for how this differs from write().
+    *
+    * @param tx_data The data frames to write.
+    */
+   template <std::ranges::input_range R>
+      requires spi_data_range<R>
+   static auto send(R&& tx_data) noexcept -> void
+   {
+      for (const auto value : tx_data)
+      {
+         send(value);
+      }
    }
 
    /**

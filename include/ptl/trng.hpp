@@ -13,8 +13,10 @@
 #endif
 
 #include "ptl/chrono.hpp"
+#include "ptl/register/atomic.hpp"
 #include "ptl/resets/resets.hpp"
 
+#include <hardware/regs/intctrl.h>
 #include <hardware/structs/trng.h>
 
 #include <algorithm>
@@ -22,6 +24,7 @@
 #include <cstdint>
 #include <expected>
 #include <type_traits>
+#include <utility>
 
 namespace ptl
 {
@@ -34,6 +37,35 @@ enum class TrngError : std::uint8_t
    timeout,         ///< The deadline passed before a result was ready
    autocorrelation, ///< The autocorrelation test failed four times in a row; the TRNG was reset
 };
+
+/**
+ * @brief The TRNG's interrupt sources. Combine them with |.
+ *
+ * All of them are ORed into the TRNG's one interrupt line (Trng::irq). The values are the bits of
+ * RNG_IMR, RNG_ISR and RNG_ICR.
+ */
+enum class TrngInterrupt : std::uint8_t
+{
+   none = 0,                                         ///< No sources
+   block_ready = TRNG_RNG_ISR_EHR_VALID_BITS,        ///< A block is ready for take_block()
+   autocorrelation = TRNG_RNG_ISR_AUTOCORR_ERR_BITS, ///< Failed 4 times in a row; needs reset()
+   repetition = TRNG_RNG_ISR_CRNGT_ERR_BITS,         ///< Two consecutive 16-bit blocks matched
+   von_neumann = TRNG_RNG_ISR_VN_ERR_BITS,           ///< 32 consecutive equal bits were collected
+   errors = autocorrelation | repetition | von_neumann, ///< Every health test failure
+   all = block_ready | errors,                          ///< Every source
+};
+
+[[nodiscard]] constexpr auto operator|(TrngInterrupt lhs, TrngInterrupt rhs) noexcept
+   -> TrngInterrupt
+{
+   return static_cast<TrngInterrupt>(std::to_underlying(lhs) | std::to_underlying(rhs));
+}
+
+[[nodiscard]] constexpr auto operator&(TrngInterrupt lhs, TrngInterrupt rhs) noexcept
+   -> TrngInterrupt
+{
+   return static_cast<TrngInterrupt>(std::to_underlying(lhs) & std::to_underlying(rhs));
+}
 
 /**
  * @brief The result of a TRNG read.
@@ -161,6 +193,9 @@ class Trng
       TRNG_RNG_ISR_EHR_VALID_BITS | retry_errors_ | TRNG_RNG_ISR_AUTOCORR_ERR_BITS;
 
 public:
+   /// The TRNG's interrupt line, for ptl::Irq. Every interrupt source raises it.
+   static constexpr auto irq = static_cast<std::uint32_t>(TRNG_IRQ);
+
    /// The number of 32-bit words in a block.
    static constexpr auto block_words = std::extent_v<decltype(trng_hw_t::ehr_data)>;
 
@@ -186,6 +221,20 @@ public:
     * @brief Holds the TRNG in reset.
     */
    static auto deinit() noexcept -> void { Reset::hold(); }
+
+   /**
+    * @brief Resets the TRNG, keeping the init() settings and the enabled interrupts.
+    *
+    * The only way to recover from the autocorrelation failure. A plain reset would also mask
+    * every interrupt source again, so this puts the enables back.
+    */
+   static auto reset() noexcept -> void
+   {
+      const auto mask = static_cast<std::uint32_t>(trng_hw->rng_imr);
+      Reset::restart();
+      configure_();
+      trng_hw->rng_imr = mask;
+   }
 
    // ------------------------------------------------------------------------------------
    // Read
@@ -221,18 +270,12 @@ public:
       if (status & TRNG_RNG_ISR_AUTOCORR_ERR_BITS)
       {
          // Only a reset clears this error.
-         Reset::restart();
-         configure_();
+         reset();
          return std::unexpected(TrngError::autocorrelation);
       }
 
-      // The run finished a block. Reading EHR_DATA[5] clears all the result registers, so it has
-      // to be read last; ranges::copy reads from the first element to the last, one volatile read
-      // each.
-      auto block = Block{};
-      std::ranges::copy(trng_hw->ehr_data, block.begin());
-      stop_();
-      return block;
+      // The run finished a block.
+      return take_block();
    }
 
    /**
@@ -253,6 +296,105 @@ public:
    [[nodiscard]] static auto read() noexcept -> TrngExpected<Block>
    {
       return read_until(Clock::time_point::max());
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Interrupts
+   //
+   // All the sources are ORed into the TRNG's interrupt line, Trng::irq. Install a handler on
+   // that line with ptl::Irq, then enable the sources here. Every source is off at reset.
+   //
+   // To make blocks from the handler: start() a run, and when the handler sees block_ready,
+   // take_block() and start() the next one. If it sees repetition or von_neumann, the run is
+   // thrown away: start() again, which also clears them. If it sees autocorrelation, the TRNG has
+   // stopped until reset(); then start() again.
+   //
+   // read_until() and the other reads poll the same flags and clear them themselves, so do not
+   // run one while a handler is driving the TRNG.
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Lets interrupt sources raise the TRNG's interrupt line. Off at reset.
+    *
+    * In RNG_IMR a set bit masks a source, the opposite of the other blocks; this takes care of
+    * that. The RNG_IMR register description (RP2350 datasheet 12.12) says so too, but the
+    * section's usage text says to set bits to generate interrupts. The register description is
+    * the right one: interrupts only arrive with the bits cleared.
+    *
+    * @param sources The sources to enable. Others keep their state.
+    */
+   static auto enable_interrupts(TrngInterrupt sources) noexcept -> void
+   {
+      atomic_register_clear(trng_hw->rng_imr, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Stops interrupt sources from raising the TRNG's interrupt line.
+    * @param sources The sources to disable. Others keep their state.
+    */
+   static auto disable_interrupts(TrngInterrupt sources) noexcept -> void
+   {
+      atomic_register_set(trng_hw->rng_imr, std::to_underlying(sources));
+   }
+
+   /**
+    * @brief Gets the enabled interrupt sources.
+    * @return The sources not masked in RNG_IMR.
+    */
+   [[nodiscard]] static auto enabled_interrupts() noexcept -> TrngInterrupt
+   {
+      return static_cast<TrngInterrupt>(~trng_hw->rng_imr & std::to_underlying(TrngInterrupt::all));
+   }
+
+   /**
+    * @brief Gets the enabled sources that are raised now, which are what is raising the line.
+    * @return The sources set in RNG_ISR and not masked in RNG_IMR.
+    */
+   [[nodiscard]] static auto pending_interrupts() noexcept -> TrngInterrupt
+   {
+      return static_cast<TrngInterrupt>(
+         trng_hw->rng_isr & ~trng_hw->rng_imr & std::to_underlying(TrngInterrupt::all));
+   }
+
+   /**
+    * @brief Clears interrupt sources.
+    *
+    * autocorrelation cannot be cleared this way, so it is ignored: only reset() clears it.
+    * start() and take_block() also clear the others.
+    *
+    * @param sources The sources to clear.
+    */
+   static auto clear_interrupts(TrngInterrupt sources) noexcept -> void
+   {
+      constexpr auto clearable =
+         TrngInterrupt::block_ready | TrngInterrupt::repetition | TrngInterrupt::von_neumann;
+      trng_hw->rng_icr = std::to_underlying(sources & clearable);
+   }
+
+   /**
+    * @brief Starts collecting a block. block_ready (or a health test error) is raised when the
+    * run ends.
+    *
+    * Throws away any run in progress and clears the clearable sources first.
+    */
+   static auto start() noexcept -> void
+   {
+      stop_();
+      trng_hw->rnd_source_enable = TRNG_RND_SOURCE_ENABLE_RND_SRC_EN_BITS;
+   }
+
+   /**
+    * @brief Takes the finished block and stops the source. Call it once block_ready is raised.
+    * @return The block.
+    */
+   [[nodiscard]] static auto take_block() noexcept -> Block
+   {
+      // Reading EHR_DATA[5] clears all the result registers, so it has to be read last;
+      // ranges::copy reads from the first element to the last, one volatile read each.
+      auto block = Block{};
+      std::ranges::copy(trng_hw->ehr_data, block.begin());
+      stop_();
+      return block;
    }
 
 private:

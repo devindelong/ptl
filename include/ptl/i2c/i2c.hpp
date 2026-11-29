@@ -20,6 +20,7 @@
 #include "ptl/resets/resets.hpp"
 #include "ptl/system.hpp"
 
+#include <hardware/regs/intctrl.h>
 #include <hardware/structs/i2c.h>
 
 #include <array>
@@ -77,6 +78,10 @@ class I2c : public BasicI2c<I2cHardwareAddress_v<Index>>
    };
 
 public:
+   /// The I2C block's interrupt line, for ptl::Irq. Every interrupt source raises it.
+   static constexpr auto irq = static_cast<std::uint32_t>(I2C0_IRQ + Index);
+   static_assert(I2C1_IRQ == I2C0_IRQ + 1, "the I2C interrupt numbers must be consecutive");
+
    /**
     * @brief Disables the I2C block and waits for it to shut down.
     *
@@ -170,8 +175,8 @@ public:
    /**
     * @brief Resets the I2C block and configures it as a controller.
     *
-    * Uses fast-mode timing with 7-bit addressing and repeated starts enabled, and enables the
-    * DMA requests.
+    * Uses fast-mode timing with 7-bit addressing and repeated starts enabled, enables the DMA
+    * requests, and disables every interrupt source.
     *
     * @param speed The bus speed, which sets the baud rate.
     * @return The actual baud rate, or I2cErrorCode::invalid_baudrate.
@@ -186,6 +191,9 @@ public:
       // TX_EMPTY rises when the TX FIFO is empty, and RX_FULL when the RX FIFO holds one byte.
       Base::set_transmit_threshold(0);
       Base::set_receive_threshold(0);
+
+      // Most interrupt sources are enabled at reset. Start with none, like the UART and SPI.
+      Base::disable_interrupts(I2cInterrupt::all);
 
       Base::enable_dma();
 
