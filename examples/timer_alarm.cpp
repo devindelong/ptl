@@ -7,95 +7,67 @@
  * @author Devin DeLong
  */
 
+#include "ptl/gpio/gpio.hpp"
 #include "ptl/irq.hpp"
 #include "ptl/timer.hpp"
 
+#include <pico/platform/common.h>
 #include <pico/stdlib.h>
 
+#include <array>
 #include <cstdint>
-#include <cstdio>
+// #include <tuple>
 
-// Uses alarm 0 to time a 500 ms wait, with an interrupt handler that records when the alarm
-// fired, and checks it against the counter. It first forces the alarm's interrupt once, to check
-// the handler without waiting for the alarm. Output goes to USB stdio. On RP2350 it uses TIMER1,
-// which the SDK leaves alone. The RP2040 has only one timer, so there it uses TIMER0; the SDK's
-// alarm pool uses alarm 3 of it, so alarm 0 is still free.
+// Blinks an LED on GPIO 9 from a periodic timer alarm, entirely in the background. main() arms
+// alarm 0 of TIMER0 once; after that the interrupt handler toggles the LED and re-arms the alarm
+// one period after its last target, so the LED is on for 500 ms and off for 500 ms without
+// drifting, however late the handler runs. The SDK's alarm pool uses alarm 3 of TIMER0, so
+// alarm 0 is free on both RP2040 and RP2350.
+constexpr auto delays = std::array{100'000uz, 250'000uz, 100'000uz, 550'000uz};
+auto delay_index = std::size_t{0};
 
-constexpr auto ALARM_TICKS = std::uint32_t{500'000}; // 500 ms at 1 MHz
-
-#if PICO_RP2350
-using Timer = ptl::Timer1;
-#else
+using Led = ptl::Gpio9;
 using Timer = ptl::Timer0;
-#endif
 constexpr auto Alarm = std::size_t{0};
 using AlarmIrq = ptl::Irq<Timer::alarm_irq<Alarm>>;
 
 namespace
 {
-// Written by the handler, read by main().
-volatile auto alarm_fired = false;
-volatile auto handler_calls = 0u;
-volatile auto fired_at = std::uint64_t{0};
-
-// Runs when the alarm fires. Clearing the alarm acknowledges the interrupt; otherwise the
-// handler would run again as soon as it returned.
+// Runs when the alarm fires. Clearing the alarm acknowledges the interrupt; otherwise the handler
+// would run again as soon as it returned.
 void on_alarm()
 {
-   fired_at = Timer::now();
+   // One period after the alarm that just fired, however late this handler runs. set_alarm()
+   // only fails if that target has already passed, which needs the handler to run a whole period
+   // late.
+   const auto next = Timer::alarm_target<Alarm>() + delays[delay_index % delays.size()];
    Timer::clear_alarm<Alarm>();
-   // Only needed for the forced self-test; does nothing otherwise.
-   Timer::unforce_alarm_interrupt<Alarm>();
-   handler_calls = handler_calls + 1;
-   alarm_fired = true;
+   std::ignore = Timer::set_alarm<Alarm>(next);
+   Led::toggle_output();
+   ++delay_index;
 }
 } // namespace
 
 int main()
 {
+   // Nothing is printed, but this starts USB, which `picotool load -f` uses to reboot the board
+   // into BOOTSEL for the next flash. Without it, the board has to be put in BOOTSEL by hand.
    stdio_init_all();
+
+   Led::init();
+   Led::set_direction_output();
 
    Timer::clear_alarm<Alarm>();
    AlarmIrq::set_handler(on_alarm);
-   // Above USB stdio's interrupts (normal), so the alarm is timed even while output is sent.
-#if PICO_RP2040
-   AlarmIrq::set_priority(ptl::IrqPriority::high);
-#else
-   // RP2350 has 4 steps within each level, and a lower sublevel is more urgent. Sublevel 1 (0x50)
-   // is one step less urgent than high itself (0x40), leaving that free for anything more urgent,
-   // and still more urgent than normal (0x80).
-   AlarmIrq::set_priority(ptl::IrqPriority::high, 1);
-#endif
    AlarmIrq::enable();
    Timer::enable_alarm_interrupt<Alarm>();
 
-   // Self-test: forcing the interrupt runs the handler exactly once, though the alarm never fired.
-   sleep_ms(2000); // Give USB serial time to connect.
-   Timer::force_alarm_interrupt<Alarm>();
-   sleep_ms(10);
-   std::printf(
-      "forced interrupt self-test: %s (%u call(s)), still pending: %d\n",
-      handler_calls == 1 ? "pass" : "FAIL", handler_calls, Timer::alarm_interrupt_pending<Alarm>());
+   // Arm the alarm once. From here on the handler keeps it going.
+   std::ignore = Timer::set_alarm_after<Alarm>(delays[0]);
 
+   // Nothing left to do here; the LED blinks from the interrupt.
    while (true)
    {
-      alarm_fired = false;
-      const auto start = Timer::now();
-
-      if (not Timer::set_alarm_after<Alarm>(ALARM_TICKS))
-      {
-         std::printf("Alarm target passed before it was armed\n");
-         continue;
-      }
-
-      // The handler sets the flag; nothing here touches the timer.
-      while (not alarm_fired)
-      {
-      }
-
-      std::printf(
-         "Alarm fired after %llu us (asked for %lu us), IRQ %lu\n",
-         static_cast<unsigned long long>(fired_at - start), static_cast<unsigned long>(ALARM_TICKS),
-         static_cast<unsigned long>(Timer::alarm_irq<Alarm>));
+      tight_loop_contents();
    }
 }

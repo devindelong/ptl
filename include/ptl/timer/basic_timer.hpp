@@ -90,6 +90,19 @@ public:
     */
    [[nodiscard]] static auto now() noexcept -> std::uint64_t
    {
+      // The counter is 64 bits but can only be read 32 bits at a time, and it keeps counting
+      // between the reads. If the low half rolls over (carrying into the high half) in that gap,
+      // the two halves come from either side of the rollover, and the result is off by 2^32
+      // ticks, about 71 minutes.
+      //
+      // So the high half is read before and after the low half. If it is the same both times, no
+      // rollover happened in between and the halves belong together. If it changed, try again
+      // with the new high half. A rollover only happens every 71 minutes, so this almost always
+      // returns on the first pass and never needs more than two.
+      //
+      // The latched TIMELR/TIMEHR registers avoid the retry, but the latch is shared: a read from
+      // the other core or an interrupt in between spoils it (RP2350 datasheet 12.8.4.1). These
+      // raw registers do not latch, which is what makes this safe from anywhere.
       auto high = hw().timerawh;
       while (true)
       {
