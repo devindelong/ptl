@@ -18,7 +18,6 @@ add_library(${PTL_LIBRARY} STATIC ${PTL_SOURCES})
 target_link_libraries(${PTL_LIBRARY} PUBLIC
    hardware_pio     # devices/pio/ws2812.hpp
    hardware_structs # register structs for every driver
-   hardware_sync    # gpio_irq.hpp
 )
 
 # Set the include directory

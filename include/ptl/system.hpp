@@ -11,6 +11,8 @@
 
 #include "hardware/platform_defs.h"
 
+#include <hardware/structs/sio.h>
+
 #include <cstdint>
 
 #if defined(__ARM_FEATURE_COPROC)
@@ -148,5 +150,18 @@ inline constexpr auto usb_clk_hz = USB_CLK_HZ;
 #ifdef XOSC_KHZ
 inline constexpr auto xosc_khz = XOSC_KHZ;
 #endif
+
+/**
+ * @brief Gets the number of the core running the caller.
+ *
+ * Reads SIO's CPUID register, which reads differently on each core. Does the same as the SDK's
+ * get_core_num().
+ *
+ * @return 0 on core 0, 1 on core 1.
+ */
+[[nodiscard]] inline auto current_core() noexcept -> std::uint32_t
+{
+   return sio_hw->cpuid;
+}
 
 } // namespace ptl::system

@@ -13,6 +13,7 @@
 #include <hardware/structs/nvic.h>
 #include <hardware/structs/scb.h>
 
+#include <atomic>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -94,7 +95,7 @@ concept valid_irq = std::cmp_less(Number, system::num_irqs);
  *     they only fire from set_pending(), which each core does in its own NVIC.
  *
  * For those, install the handler once, enable the line on each core that uses it, and check
- * get_core_num() in the handler if the cores need to do different things.
+ * system::current_core() in the handler if the cores need to do different things.
  *
  * The SDK installs handlers of its own on some lines: USB stdio uses USBCTRL_IRQ and a spare
  * IRQ, and the SDK's default alarm pool uses TIMER0's alarm 3. set_handler() asserts that the
@@ -317,8 +318,9 @@ private:
    static auto write_handler_(IrqHandler handler) noexcept -> void
    {
       vector_table_()[vector_index_] = handler;
-      // Finish the table write before anything after it, such as enabling the interrupt.
-      __asm volatile("dmb" ::: "memory");
+      // Finish the table write before anything after it, such as enabling the interrupt. On
+      // Cortex-M this compiles to a DMB (data memory barrier).
+      std::atomic_thread_fence(std::memory_order_release);
    }
 
    // RP2040's NVIC has one register of each kind; RP2350's has an array of them.

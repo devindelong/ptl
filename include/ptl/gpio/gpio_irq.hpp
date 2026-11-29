@@ -18,10 +18,9 @@
 #include <hardware/regs/intctrl.h>
 #include <hardware/regs/io_bank0.h>
 #include <hardware/structs/io_bank0.h>
-#include <hardware/sync.h>
-#include <pico/platform.h>
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -103,7 +102,7 @@ protected:
    // The calling core's enable, force and status registers.
    [[nodiscard]] static auto core_irq_ctrl_() noexcept -> io_bank0_irq_ctrl_hw_t&
    {
-      return get_core_num() ? io_bank0_hw->proc1_irq_ctrl : io_bank0_hw->proc0_irq_ctrl;
+      return system::current_core() ? io_bank0_hw->proc1_irq_ctrl : io_bank0_hw->proc0_irq_ctrl;
    }
 
    // No default member initializers: callbacks_{} below zero-initializes every entry, and a
@@ -176,8 +175,10 @@ public:
    static auto set_callback(GpioIrqCallback callback, void* context = nullptr) noexcept -> void
    {
       ((callbacks_[Gpios] = {callback, context}), ...);
-      // Make the entries visible before any interrupt that is enabled after this returns.
-      __mem_fence_release();
+      // Make the entries visible before any interrupt that is enabled after this returns: the
+      // table writes finish before the later INTE write that enables it. On Cortex-M this
+      // compiles to a DMB (data memory barrier), the same as the SDK's __mem_fence_release().
+      std::atomic_thread_fence(std::memory_order_release);
    }
 
    /**
