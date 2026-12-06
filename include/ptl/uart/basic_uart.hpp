@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "ptl/bit.hpp"
 #include "ptl/register/address.hpp"
 #include "ptl/register/atomic.hpp"
 #include "ptl/uart/uart_enums.hpp"
@@ -19,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <ranges>
 #include <utility>
 
@@ -648,6 +650,21 @@ public:
    }
 
    /**
+    * @brief Reads N data frames, waiting until they all arrive.
+    *
+    * Waits forever if they do not; see Uart::try_read_until() for a version that gives up. If a
+    * frame carries errors, this stops there and the frames already read are lost.
+    *
+    * @tparam N The number of frames to read.
+    * @return The frames, or the errors recorded with the first bad frame.
+    */
+   template <std::size_t N>
+   [[nodiscard]] static auto read() noexcept -> Expected<ByteArray<N>>
+   {
+      return read_array_<N>([] { return BasicUart::read(); });
+   }
+
+   /**
     * @brief Discards everything in the RX FIFO.
     */
    static auto clear_receive_buffer() noexcept -> void
@@ -659,6 +676,22 @@ public:
    }
 
 protected:
+   template <std::size_t N, typename ReadFunc>
+   [[nodiscard]] static auto read_array_(ReadFunc read_func) noexcept -> Expected<ByteArray<N>>
+   {
+      auto result = ByteArray<N>{};
+      for (auto& byte : result)
+      {
+         auto frame = std::invoke(read_func);
+         if (not frame)
+         {
+            return std::unexpected{frame.error()};
+         }
+         byte = *frame;
+      }
+      return result;
+   }
+
    /**
     * @brief Writes LCR_H safely, as described in the Line control section.
     *

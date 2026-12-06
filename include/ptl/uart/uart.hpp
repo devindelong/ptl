@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "ptl/chrono.hpp"
 #include "ptl/clocks.hpp"
 #include "ptl/register/address.hpp"
 #include "ptl/resets/resets.hpp"
@@ -21,6 +22,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <utility>
 
 namespace ptl
@@ -91,6 +93,10 @@ class Uart : public BasicUart<UartHardwareAddress_v<Index>>
    // The register-level UART interface this builds on.
    using Base = BasicUart<UartHardwareAddress_v<Index>>;
    using Reset = UartReset<Index>;
+   using Clock = chrono::AbsoluteClock;
+
+   template <typename T>
+   using Expected = Base::template Expected<T>;
 
    // IBRD is 16 bits, but 0 is not allowed; FBRD is 6 bits.
    static constexpr auto IBRD_MIN = std::uint32_t{1};
@@ -167,6 +173,164 @@ public:
       // The new dividers only take effect on a write to LCR_H.
       Base::write_line_control_(0, 0);
       return actual;
+   }
+
+   // ------------------------------------------------------------------------------------
+   // Transfers with a timeout
+   //
+   // BasicUart::write() and read() wait forever, which they can: with CTS flow control the
+   // other end decides when the TX FIFO drains, and nothing may ever arrive on RX. These give
+   // up instead. They try once even if the deadline has passed, like try_write() and
+   // try_read().
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * @brief Writes a data frame, waiting for room in the TX FIFO until a deadline.
+    *
+    * Returns once the frame is in the FIFO, not once it is sent; see flush().
+    *
+    * @param value The data frame to write.
+    * @param deadline When to give up.
+    * @return True if the frame was written, false if the TX FIFO was still full at the deadline.
+    */
+   static auto try_write_until(std::byte value, Clock::time_point deadline) noexcept -> bool
+   {
+      while (not Base::try_write(value))
+      {
+         if (Clock::now() >= deadline)
+         {
+            return false;
+         }
+      }
+      return true;
+   }
+
+   /**
+    * @brief Writes a data frame, waiting for room in the TX FIFO for up to a timeout.
+    *
+    * See try_write_until().
+    *
+    * @param value The data frame to write.
+    * @param timeout How long to wait.
+    * @return True if the frame was written, false if the TX FIFO stayed full.
+    */
+   static auto try_write_for(std::byte value, Clock::duration timeout) noexcept -> bool
+   {
+      return try_write_until(value, Clock::now() + timeout);
+   }
+
+   /**
+    * @brief Writes data frames, waiting for room in the TX FIFO as needed until a deadline.
+    *
+    * Stops at the first frame that cannot be written by the deadline. Returns once the last frame
+    * written is in the FIFO, not once it is sent; see flush().
+    *
+    * @param data The data frames to write.
+    * @param deadline When to give up.
+    * @return The number of frames written, from the start of @p data. Equal to its size if all
+    * of them were written.
+    */
+   template <std::ranges::input_range R>
+      requires uart_data_range<R>
+   static auto try_write_until(R&& data, Clock::time_point deadline) noexcept -> std::size_t
+   {
+      auto written = std::size_t{0};
+      for (auto value : data)
+      {
+         if (not try_write_until(value, deadline))
+         {
+            break;
+         }
+         ++written;
+      }
+      return written;
+   }
+
+   /**
+    * @brief Writes data frames, waiting for room in the TX FIFO for up to a timeout in all.
+    *
+    * See try_write_until(). The timeout covers the whole range, not each frame.
+    *
+    * @param data The data frames to write.
+    * @param timeout How long to wait.
+    * @return The number of frames written, from the start of @p data.
+    */
+   template <std::ranges::input_range R>
+      requires uart_data_range<R>
+   static auto try_write_for(R&& data, Clock::duration timeout) noexcept -> std::size_t
+   {
+      return try_write_until(std::forward<R>(data), Clock::now() + timeout);
+   }
+
+   /**
+    * @brief Reads a data frame, waiting until one arrives or a deadline passes.
+    *
+    * See BasicUart::try_read() for the errors a frame can carry.
+    *
+    * @param deadline When to give up.
+    * @return The data frame, a UartError with only @c empty set if none arrived by the deadline,
+    * or the errors recorded with the frame.
+    */
+   [[nodiscard]] static auto try_read_until(Clock::time_point deadline) noexcept
+      -> Expected<std::byte>
+   {
+      while (Base::receive_buffer_empty())
+      {
+         if (Clock::now() >= deadline)
+         {
+            return std::unexpected{UartError{.empty = true}};
+         }
+      }
+      return Base::try_read();
+   }
+
+   /**
+    * @brief Reads a data frame, waiting for up to a timeout for one to arrive.
+    *
+    * See try_read_until().
+    *
+    * @param timeout How long to wait.
+    * @return The data frame, a UartError with only @c empty set if none arrived in time, or the
+    * errors recorded with the frame.
+    */
+   [[nodiscard]] static auto try_read_for(Clock::duration timeout) noexcept -> Expected<std::byte>
+   {
+      return try_read_until(Clock::now() + timeout);
+   }
+
+   /**
+    * @brief Reads N data frames, waiting until they all arrive or a deadline passes.
+    *
+    * The deadline covers all N frames, not each one. If it passes, or a frame carries errors, the
+    * frames already read are lost.
+    *
+    * @tparam N The number of frames to read.
+    * @param deadline When to give up.
+    * @return The frames, a UartError with only @c empty set if they did not all arrive by the
+    * deadline, or the errors recorded with the first bad frame.
+    */
+   template <std::size_t N>
+   [[nodiscard]] static auto try_read_until(Clock::time_point deadline) noexcept
+      -> Expected<ByteArray<N>>
+   {
+      return Base::template read_array_<N>([deadline] { return try_read_until(deadline); });
+   }
+
+   /**
+    * @brief Reads N data frames, waiting for up to a timeout in all for them to arrive.
+    *
+    * See try_read_until().
+    *
+    * @tparam N The number of frames to read.
+    * @param timeout How long to wait.
+    * @return The frames, a UartError with only @c empty set if they did not all arrive in time,
+    * or the errors recorded with the first bad frame.
+    */
+   template <std::size_t N>
+   [[nodiscard]] static auto try_read_for(Clock::duration timeout) noexcept
+      -> Expected<ByteArray<N>>
+   {
+      return try_read_until<N>(Clock::now() + timeout);
    }
 
 private:
