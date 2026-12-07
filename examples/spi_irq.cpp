@@ -82,9 +82,9 @@ int main()
       handler_calls = 0;
       overruns = 0;
 
-      // send() only queues the bytes. write() would also read back and discard each received
+      // write_only() only queues the bytes. write() would also read back and discard each received
       // byte, leaving nothing for the handler.
-      Spi::send(message);
+      Spi::write_only(message);
 
       // Wait for the handler to collect everything, but give up if it stops arriving.
       const auto start = ptl::Timer0::now();

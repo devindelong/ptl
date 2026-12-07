@@ -442,7 +442,7 @@ public:
     * @param value The data frame to write.
     */
    template <spi_data_frame T>
-   static auto send(T value) noexcept -> void
+   static auto write_only(T value) noexcept -> void
    {
       while (not try_write(value))
       {
@@ -452,17 +452,17 @@ public:
    /**
     * @brief Writes data frames to the TX FIFO, waiting for room, without reading the RX FIFO.
     *
-    * See send(T) for how this differs from write().
+    * See write_only(T) for how this differs from write().
     *
     * @param tx_data The data frames to write.
     */
    template <std::ranges::input_range R>
       requires spi_data_range<R>
-   static auto send(R&& tx_data) noexcept -> void
+   static auto write_only(R&& tx_data) noexcept -> void
    {
       for (const auto value : tx_data)
       {
-         send(value);
+         write_only(value);
       }
    }
 
