@@ -21,6 +21,23 @@ if (auto result = I2c::probe_for(address, 10ms); not result)
 }
 ```
 
+Using `std::expected` as return values also allows for chained monadic
+operations. This is useful for communication protocols such as i2c, where reading
+a register from a sensor involves a register write, followed by a read, which is
+then followed by a transform of the bytes returned.
+
+```cpp
+template <typename I2c>
+auto Max17048<I2c>::read_register_(std::byte reg) noexcept -> Expected<RegisterValue>
+{
+   // Select the register and keep the bus, then read it back after a repeated START.
+   return I2c::write_for(address, std::array{reg}, transfer_timeout, I2cBegin::start, I2cEnd::hold)
+      .and_then(
+         [] { return I2c::template read_for<2>(address, transfer_timeout, I2cBegin::restart); })
+      .transform([](auto raw) { return big_to_native(from_bytes<RegisterValue>(raw)); });
+}
+```
+
 ### Checked at compile time, not at runtime
 Pins, peripheral instances and configuration are template parameters, so they
 are checked by the compiler with concepts and `static_assert`. An invalid pin,
@@ -37,7 +54,7 @@ Led::output_high();
 ```
 
 ### Runtime branches compile away
-Because the hardware a call targets is known at compile time, ptl resolves
+Because each pin and peripheral is a template parameter, ptl resolves
 register addresses, instance selection and feature checks during compilation.
 What reaches the binary is the register access itself: no lookup tables, no
 `switch (instance)`, no defensive checks against values that are already
