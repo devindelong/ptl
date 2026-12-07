@@ -27,17 +27,11 @@ option(ENABLE_EXAMPLES "Enable example apps" ${PROJECT_IS_TOP_LEVEL})
 # Set aliases for the project directories.
 set(PTL_ROOT_PATH           ${PROJECT_SOURCE_DIR})
 set(PTL_INCLUDE_PATH        ${PROJECT_SOURCE_DIR}/include)
-set(PTL_CMAKE_PATH          ${PROJECT_SOURCE_DIR}/cmake)
-set(PTL_CMAKE_MODULE_PATH   ${PROJECT_SOURCE_DIR}/cmake)
 set(PTL_SOURCE_PATH         ${PROJECT_SOURCE_DIR}/src)
 set(PTL_EXAMPLES_PATH       ${PROJECT_SOURCE_DIR}/examples)
 set(PTL_TEST_PATH           ${PROJECT_SOURCE_DIR}/test)
 set(PTL_SCRIPTS_PATH        ${PROJECT_SOURCE_DIR}/scripts)
 set(PTL_PIO_PATH            ${PROJECT_SOURCE_DIR}/pio)
-
-
-# Append to CMake's module search paths.
-list(APPEND CMAKE_MODULE_PATH ${PTL_CMAKE_MODULE_PATH})
 
 # Initialize the SDK
 pico_sdk_init()
